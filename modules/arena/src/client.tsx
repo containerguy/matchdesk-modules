@@ -304,15 +304,19 @@ export default function createModule(host: ModuleClientHost) {
   }
 
   function GameFrame({ src }: { src: string }) {
+    // `?fps=1` an der Matchdesk-Adresse schaltet die Bildrate-Anzeige im Spiel ein (zum Messen am Handy).
+    const fps = new URLSearchParams(window.location.search).get("fps") === "1";
     return (
       <iframe
         title={t("match.aria")}
-        src={src}
+        src={fps ? `${src}${src.includes("?") ? "&" : "?"}fps=1` : src}
         allow="fullscreen"
         style={{
           display: "block",
           width: "100%",
-          height: "calc(100dvh - 170px)",
+          // Kleinste Fensterhöhe (svh) statt der aktuellen: Blendet Safari am Handy seine Leisten ein oder aus,
+          // bleibt das Spielfenster gleich hoch, und das Spiel darin muss nicht neu aufgebaut werden.
+          height: "calc(100svh - 170px)",
           minHeight: 420,
           border: 0,
           borderRadius: 12,

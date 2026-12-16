@@ -475,6 +475,48 @@ test("Dreierschub gegen den Computer: eingebettet, der Computer schiebt selbst",
   await fiona.context().close();
 });
 
+test("Dreierschub am iPhone 13 mini: Spielfenster fest, alles ohne Scrollen sichtbar, per Finger schieben", async ({ browser, page }) => {
+  await login(page, "hauptadmin");
+  await createUser(page, "greta");
+  // iPhone 13 mini mit eingeblendeten Safari-Leisten: 375 × 629 sichtbar
+  // Anmelden in Desktop-Größe (prüft nur das Spiel), danach auf Handy-Größe wechseln
+  const context = await browser.newContext({ viewport: { width: 1280, height: 860 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 });
+  const greta = await context.newPage();
+  await login(greta, "greta");
+  await greta.setViewportSize({ width: 375, height: 629 });
+  await openShiftLobby(greta);
+  await greta.getByRole("link", { name: "Tisch öffnen" }).click();
+  await greta.getByLabel("Stufe").selectOption({ label: "Leicht" });
+  await greta.getByRole("button", { name: "Partie starten" }).click();
+  await expect(greta).toHaveURL(/#games\/arena\/shift\/computer\/easy$/);
+
+  // Spielfenster richtet sich nach der kleinsten Fensterhöhe (svh), nicht nach der aktuellen
+  const iframe = greta.locator('iframe[title="Spieltisch"]');
+  expect(await iframe.evaluate((el) => (el as HTMLIFrameElement).style.height)).toMatch(/100svh/);
+  const frameBox = (await iframe.boundingBox())!;
+  expect(Math.round(frameBox.height)).toBe(629 - 170);
+
+  // Brett, Anzeige und Bestätigen passen ohne Scrollen ins Spielfenster
+  const frame = table(greta);
+  const wrap = await frame.locator(".board-wrap").evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return { top: r.top, bottom: r.bottom, height: window.innerHeight };
+  });
+  expect(wrap.top).toBeGreaterThanOrEqual(0);
+  expect(wrap.bottom).toBeLessThanOrEqual(wrap.height);
+
+  // Per Finger: Einschubstelle antippen, „… schieben“ bestätigen, der Computer antwortet
+  await frame.locator('.arrow[data-move="bottom-2"]').tap();
+  await frame.getByRole("button", { name: /schieben$/ }).tap();
+  await expect.poll(() => shiftMoves(greta), { timeout: 20_000 }).toBe(2);
+
+  // ?fps=1 an der Matchdesk-Adresse schaltet die Bildrate-Anzeige im Spiel ein
+  await greta.goto(`${baseUrl}/?fps=1#games/arena/shift/computer/easy`);
+  await expect(iframe).toHaveAttribute("src", new RegExp(`^${SHIFT_PATH}/\\?embed=1&solo=easy&name=greta&fps=1$`));
+  await expect(frame.getByTestId("fps-meter")).toContainText("fps");
+  await context.close();
+});
+
 /** Hauptmenü „Spiele“ → Spieleauswahl → Gartenfehde. Alles im selben Tab. */
 async function openGnomesLobby(page: Page) {
   await page.goto(`${baseUrl}/#`);
