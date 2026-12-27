@@ -150,6 +150,13 @@
       },
       "versions": [
         {
+          "version": "1.1.0",
+          "matchdeskApi": 1,
+          "url": "https://github.com/containerguy/matchdesk-modules/releases/download/polls-v1.1.0/polls-1.1.0.tgz",
+          "sha256": "2d230993b311b77575b5fce00b37dba729cd2039726af6b3f36946c538973557",
+          "publishedAt": "2026-12-27T20:24:23.891Z"
+        },
+        {
           "version": "1.0.1",
           "matchdeskApi": 1,
           "url": "https://github.com/containerguy/matchdesk-modules/releases/download/polls-v1.0.1/polls-1.0.1.tgz",
