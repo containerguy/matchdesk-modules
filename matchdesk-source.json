@@ -286,6 +286,26 @@
           "publishedAt": "2026-11-04T09:16:28.846Z"
         }
       ]
+    },
+    {
+      "id": "tournaments",
+      "name": {
+        "de": "Turniere & Ergebnisse",
+        "en": "Tournaments & results"
+      },
+      "description": {
+        "de": "K.-o.-, Gruppen- und Ligaturniere für Spieler oder Teams, Rundensieger, Rückblick mit Feedback, Turnierbaum im Kiosk.",
+        "en": "Knockout, group and round-robin tournaments, round winners, event recap with feedback, bracket on the kiosk."
+      },
+      "versions": [
+        {
+          "version": "1.0.0",
+          "matchdeskApi": 1,
+          "url": "https://github.com/containerguy/matchdesk-modules/releases/download/tournaments-v1.0.0/tournaments-1.0.0.tgz",
+          "sha256": "a09274b71ea6f3cc5b406aab665d9d961d52f4a186e5125bbb71062edaf1a66e",
+          "publishedAt": "2026-12-27T20:17:05.088Z"
+        }
+      ]
     }
   ]
 }
