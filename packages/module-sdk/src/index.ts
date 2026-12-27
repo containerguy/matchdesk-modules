@@ -88,6 +88,15 @@ export type ModuleMainEvent = {
 
 export type ModuleParticipantStatus = "joined" | "interested" | "waitlisted" | "declined";
 
+/**
+ * Was der Kiosk gerade zeigt: nur Events, die er zeigen darf (das gewählte Event oder alle laufenden
+ * öffentlichen). `includeUnassigned`: auch Inhalte ohne Event zeigen.
+ */
+export type ModuleKioskScope = { mainEventIds: string[]; includeUnassigned: boolean; locale: string };
+
+/** Daten der Kiosk-Tafel (JSON, höchstens 256 KB, Antwort binnen 2 s); `null` = nichts zeigen. */
+export type ModuleKioskProvider = (scope: ModuleKioskScope) => unknown;
+
 /** better-sqlite3-Verbindung des Kerns (synchron). */
 export type ModuleDatabase = BetterSqlite3.Database;
 
@@ -149,6 +158,13 @@ export type ModuleContext = {
    */
   notifications: { registerChannel: (channel: ModuleNotificationChannel) => void };
   realtime: { broadcast: (event: string, data?: unknown) => void };
+  /**
+   * Kiosk-Tafel (Manifest `kiosk: true`). Der Kern ruft `provider` bei jeder Kiosk-Abfrage auf und
+   * reicht das Ergebnis an `Kiosk` aus client.mjs. Die Anzeige ist öffentlich: nur Daten der
+   * übergebenen Events liefern, nichts Vertrauliches. Optional, weil Kerne bis einschließlich
+   * 0.24.0 keinen Kiosk-Platz haben: vor Gebrauch `ctx.kiosk?.provide` prüfen.
+   */
+  kiosk?: { provide: (provider: ModuleKioskProvider) => void };
   http: { fetch: typeof fetch };
   schedule: (intervalMs: number, task: () => unknown) => () => void;
   on: <K extends keyof CoreEventMap>(name: K, handler: (payload: CoreEventMap[K]) => unknown) => void;
@@ -201,6 +217,16 @@ export type ModuleEventNoticeProps = {
   permissions: string[];
 };
 
+/**
+ * Props der Kiosk-Tafel. Der Kiosk läuft ohne Anmeldung, `host.api` hat dort keine Sitzung: alle Daten
+ * kommen über `data` (alle 30 Sekunden neu).
+ */
+export type ModuleKioskProps = {
+  data: unknown;
+  /** Gewähltes Event des Kiosks, sonst null (alle laufenden Events). */
+  mainEvent: { id: string; name: string } | null;
+};
+
 export type ModuleClientDefinition = {
   Page?: ComponentType<ModulePageProps>;
   Admin?: ComponentType<ModuleAdminProps>;
@@ -210,6 +236,8 @@ export type ModuleClientDefinition = {
   Notice?: ComponentType<ModuleNoticeProps>;
   /** Hinweiszeile in einer Event-Karte (Manifest `eventNotice`); `null`, wenn nichts zu sagen ist. */
   EventNotice?: ComponentType<ModuleEventNoticeProps>;
+  /** Tafel im Kiosk (Manifest `kiosk`); `null`, wenn nichts zu zeigen ist. */
+  Kiosk?: ComponentType<ModuleKioskProps>;
 };
 
 export type ModuleClientFactory = (host: ModuleClientHost) => ModuleClientDefinition;

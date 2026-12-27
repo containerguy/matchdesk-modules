@@ -6,6 +6,8 @@ import { pathToFileURL } from "node:url";
 import { z } from "zod";
 import type {
   ModuleContext,
+  ModuleKioskProvider,
+  ModuleKioskScope,
   ModuleNotification,
   ModuleNotificationChannel,
   ModuleRegister,
@@ -122,6 +124,11 @@ export type TestModule = {
   /** Setzt das aktuelle Event eines Benutzers (globaler Umschalter). */
   setCurrentEvent: (username: string, mainEventId: string | null) => void;
   setSettings: (settings: Record<string, unknown>) => void;
+  /**
+   * Fragt die Kiosk-Tafel ab wie der Kern (`ctx.kiosk.provide`); `undefined`, wenn das Modul keine
+   * angemeldet hat. Wirft wie der Kern, wenn das Ergebnis kein JSON oder größer als 256 KB ist.
+   */
+  kiosk: (scope?: Partial<ModuleKioskScope>) => Promise<unknown>;
   stop: () => Promise<void>;
   userId: (username: string) => string;
 };
@@ -205,6 +212,7 @@ export async function createTestModule(options: TestModuleOptions): Promise<Test
   const cleanups: Array<() => unknown> = [];
   const router = express.Router();
   const rawBodies = new WeakMap<object, Buffer>();
+  let kioskProvider: ModuleKioskProvider | undefined;
 
   function findUser(username: string) {
     return db.prepare("SELECT * FROM users WHERE username = ?").get(username) as
@@ -350,6 +358,15 @@ export async function createTestModule(options: TestModuleOptions): Promise<Test
       }
     },
     realtime: { broadcast: (event, data) => broadcasts.push({ event, data }) },
+    kiosk: {
+      provide: (provider) => {
+        if (!(moduleJson as { kiosk?: boolean }).kiosk) throw new Error(`Kiosk-Tafel braucht "kiosk": true im Manifest.`);
+        kioskProvider = provider;
+        cleanups.push(() => {
+          if (kioskProvider === provider) kioskProvider = undefined;
+        });
+      }
+    },
     http: { fetch: (...args) => fetch(...args) },
     schedule: (intervalMs, task) => {
       const timer = setInterval(() => void task(), Math.max(1000, intervalMs));
@@ -442,6 +459,14 @@ export async function createTestModule(options: TestModuleOptions): Promise<Test
     },
     setCurrentEvent: (username, mainEventId) => {
       db.prepare("UPDATE users SET current_main_event_id = ? WHERE username = ?").run(mainEventId, username);
+    },
+    kiosk: async (scope = {}) => {
+      if (!kioskProvider) return undefined;
+      const data = await kioskProvider({ mainEventIds: [], includeUnassigned: true, locale: "de", ...scope });
+      if (data === null || data === undefined) return null;
+      const json = JSON.stringify(data);
+      if (Buffer.byteLength(json, "utf8") > 256 * 1024) throw new Error("Kiosk-Tafel größer als 256 KB");
+      return JSON.parse(json) as unknown;
     },
     setSettings: (next) => {
       settings = { ...settings, ...next };
