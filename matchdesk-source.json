@@ -207,6 +207,26 @@
       ]
     },
     {
+      "id": "seats",
+      "name": {
+        "de": "Sitzplan & Check-in",
+        "en": "Seating & check-in"
+      },
+      "description": {
+        "de": "Raumplan als Bild mit Plätzen pro Event. Teilnehmer wählen ihren Platz und checken per QR-Code am Eingang ein.",
+        "en": "Floor plan image with seats per event. Participants pick their seat and check in at the door via QR code."
+      },
+      "versions": [
+        {
+          "version": "1.0.0",
+          "matchdeskApi": 1,
+          "url": "https://github.com/containerguy/matchdesk-modules/releases/download/seats-v1.0.0/seats-1.0.0.tgz",
+          "sha256": "dbf7bb3a42474eaf856270d3fc7997b70ffc1536b21034e9b200e58862ba1066",
+          "publishedAt": "2026-12-27T20:13:44.018Z"
+        }
+      ]
+    },
+    {
       "id": "sms",
       "name": {
         "de": "SMS",

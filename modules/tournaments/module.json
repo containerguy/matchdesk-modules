@@ -1,0 +1,90 @@
+{
+  "id": "tournaments",
+  "name": {
+    "de": "Turniere & Ergebnisse",
+    "en": "Tournaments & results"
+  },
+  "description": {
+    "de": "K.-o.-, Gruppen- und Ligaturniere für Spieler oder Teams, Rundensieger, Rückblick mit Feedback, Turnierbaum im Kiosk.",
+    "en": "Knockout, group and round-robin tournaments, round winners, event recap with feedback, bracket on the kiosk."
+  },
+  "author": "Matchdesk",
+  "homepage": "https://github.com/containerguy/matchdesk-modules/tree/main/modules/tournaments",
+  "license": "GPL-3.0-only",
+  "permissions": [
+    {
+      "key": "tournaments.view",
+      "label": {
+        "de": "Turniere und Ergebnisse sehen",
+        "en": "See tournaments and results"
+      },
+      "defaultRoles": [
+        "user"
+      ]
+    },
+    {
+      "key": "tournaments.play",
+      "label": {
+        "de": "An Turnieren teilnehmen und Feedback geben",
+        "en": "Take part in tournaments and give feedback"
+      },
+      "description": {
+        "de": "Anmelden, eigene Ergebnisse melden und bestätigen, Feedback nach dem Event. Pro Event vergebbar.",
+        "en": "Sign up, report and confirm own results, feedback after the event. Can be granted per event."
+      },
+      "scopable": true,
+      "defaultRoles": [
+        "user"
+      ]
+    },
+    {
+      "key": "tournaments.manage",
+      "label": {
+        "de": "Turniere und Ergebnisse verwalten",
+        "en": "Manage tournaments and results"
+      },
+      "description": {
+        "de": "Turniere anlegen, Teams bilden, Ergebnisse korrigieren, Rundensieger eintragen, Feedback lesen. Pro Event.",
+        "en": "Create tournaments, form teams, fix results, record round winners, read feedback. Per event."
+      },
+      "scopable": true,
+      "defaultRoles": [
+        "organizer"
+      ]
+    }
+  ],
+  "menu": [
+    {
+      "path": "",
+      "label": {
+        "de": "Turniere",
+        "en": "Tournaments"
+      },
+      "icon": "M7 4h10v3a5 5 0 0 1-4 4.9V15h3v2H8v-2h3v-3.1A5 5 0 0 1 7 7V4zm-3 1h2v2a2 2 0 0 1-2-2zm14 0h2a2 2 0 0 1-2 2V5zM6 19h12v2H6z",
+      "order": 42,
+      "permission": "tournaments.view"
+    },
+    {
+      "path": "rueckblick",
+      "label": {
+        "de": "Ergebnisse & Rückblick",
+        "en": "Results & recap"
+      },
+      "icon": "M4 19h16v2H4zM6 10h3v7H6zm5-4h3v11h-3zm5 7h3v4h-3z",
+      "order": 43,
+      "permission": "tournaments.view"
+    }
+  ],
+  "eventNotice": true,
+  "kiosk": true,
+  "tables": [
+    "tournaments_tournaments",
+    "tournaments_signups",
+    "tournaments_entries",
+    "tournaments_members",
+    "tournaments_matches",
+    "tournaments_round_results",
+    "tournaments_round_winners",
+    "tournaments_feedback"
+  ]
+}
