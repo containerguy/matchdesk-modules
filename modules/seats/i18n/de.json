@@ -89,5 +89,7 @@
   "error.bildformat_nicht_erlaubt": "Nur PNG, JPG oder WebP.",
   "error.kein_bild": "Kein Raumplan hochgeladen.",
   "error.ungueltige_eingabe": "Ungültige Eingabe.",
-  "error.upload_fehlgeschlagen": "Hochladen fehlgeschlagen."
+  "error.upload_fehlgeschlagen": "Hochladen fehlgeschlagen.",
+  "checkin.notOpen": "Der Check-in öffnet, wenn das Event startet (frühestens 12 Stunden vor dem geplanten Beginn).",
+  "error.checkin_noch_nicht_offen": "Der Check-in ist noch nicht offen."
 }

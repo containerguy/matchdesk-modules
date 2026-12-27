@@ -26,6 +26,7 @@ type EventChoice = { id: string; name: string; status: string; canManage: boolea
 type CheckinState = {
   event: { id: string; name: string; status: string };
   joined: boolean;
+  checkinOpen: boolean;
   checkedIn: boolean;
   checkedInAt: string | null;
   seatLabel: string | null;
@@ -253,6 +254,8 @@ export default function createModule(host: ModuleClientHost) {
               </p>
             ) : state.event.status === "ended" ? (
               <p className="muted">{t("checkin.ended")}</p>
+            ) : !state.checkinOpen ? (
+              <p className="muted">{t("checkin.notOpen")}</p>
             ) : !state.joined ? (
               <p className="muted">
                 {t("checkin.notJoined")}{" "}
@@ -625,8 +628,11 @@ export default function createModule(host: ModuleClientHost) {
       setMode({ kind: "view" });
       setSelectedId(null);
       load();
-      return host.onRealtime("seats_changed", load);
-    }, [load]);
+      return host.onRealtime("seats_changed", (payload) => {
+        const changedId = (payload as { mainEventId?: string | null } | undefined)?.mainEventId;
+        if (!changedId || changedId === eventId) load();
+      });
+    }, [load, eventId]);
 
     const run = async (path: string, init?: RequestInit) => {
       setError(null);
@@ -761,7 +767,10 @@ export default function createModule(host: ModuleClientHost) {
           .then(setInfo)
           .catch(() => setInfo(null));
       load();
-      return host.onRealtime("seats_changed", load);
+      return host.onRealtime("seats_changed", (payload) => {
+        const changedId = (payload as { mainEventId?: string | null } | undefined)?.mainEventId;
+        if (!changedId || changedId === mainEventId) load();
+      });
     }, [mainEventId, myParticipation]);
     if (myParticipation !== "joined" || !info || !info.hasSeats) return null;
     const parts = [

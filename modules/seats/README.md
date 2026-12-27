@@ -14,7 +14,8 @@ Menüpunkt „Sitzplan“ unter „Mitmachen“, oben das Event auswählen.
   höchstens einen Platz; umsetzen gibt den alten frei. Wer absagt, verliert seinen Platz. Die Orga kann die
   freie Wahl abschalten und Plätze selbst vergeben oder räumen.
 - **Check-in**: Unter dem Plan steht der Eingangs-QR-Code zum Ausdrucken. Wer ihn mit dem Handy scannt und
-  angemeldet ist, checkt mit „Jetzt einchecken“ ein. Nicht angemeldete Gäste melden sich an und landen danach
+  angemeldet ist, checkt mit „Jetzt einchecken“ ein, sobald das Event läuft (oder ab 12 Stunden vor dem
+  geplanten Beginn). Nicht angemeldete Gäste melden sich an und landen danach
   wieder beim Check-in (ab Matchdesk mit Rücksprung nach der Anmeldung). Die Orga sieht alle Zugesagten mit
   Platz und Check-in-Zeit und checkt auch von Hand ein. „Neuen Code erzeugen“ macht alte Ausdrucke ungültig.
 - **Event-Karte**: zeigt „Dein Platz: A3 · Du bist eingecheckt“ oder „Sitzplatz wählen“.

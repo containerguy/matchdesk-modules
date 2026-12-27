@@ -89,5 +89,7 @@
   "error.bildformat_nicht_erlaubt": "Only PNG, JPG or WebP.",
   "error.kein_bild": "No floor plan uploaded.",
   "error.ungueltige_eingabe": "Invalid input.",
-  "error.upload_fehlgeschlagen": "Upload failed."
+  "error.upload_fehlgeschlagen": "Upload failed.",
+  "checkin.notOpen": "Check-in opens when the event starts (at most 12 hours before the planned start).",
+  "error.checkin_noch_nicht_offen": "Check-in is not open yet."
 }

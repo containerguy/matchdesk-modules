@@ -19,12 +19,14 @@ import type { ModuleContext, ModuleUser } from "@matchdesk/module-sdk";
  */
 export const MAX_IMAGE_BYTES = 700 * 1024;
 export const MAX_SEATS = 500;
+/** Check-in per QR öffnet so lange vor dem geplanten Start, falls die Orga das Event noch nicht gestartet hat. */
+export const CHECKIN_EARLY_MS = 12 * 60 * 60 * 1000;
 
-type EventRow = { id: string; name: string; status: string; visibility?: string };
+type EventRow = { id: string; name: string; status: string; visibility?: string; planned_start_at?: string | null };
 type PlanRow = {
   main_event_id: string;
   image_type: string | null;
-  image_data: string | null;
+  has_image: number;
   image_updated_at: string | null;
   self_select: number;
   checkin_token: string | null;
@@ -82,7 +84,8 @@ function nextLabel(existing: string[]) {
 
 export function register(ctx: ModuleContext) {
   const fail = (response: Response, status: number, error: string) => void response.status(status).json({ error });
-  const changed = () => ctx.realtime.broadcast("seats_changed");
+  // Mit Event-ID (zufällige UUID), damit nur Seiten und Event-Karten dieses Events neu laden.
+  const changed = (mainEventId: string | null) => ctx.realtime.broadcast("seats_changed", { mainEventId });
 
   // Ältere Kerne (oder die Testhilfe) ohne private Events oder Teilnehmerliste erkennen.
   const hasTable = (name: string) => Boolean(ctx.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?").get(name));
@@ -90,7 +93,19 @@ export function register(ctx: ModuleContext) {
   const hasVisibility = eventColumns.has("visibility");
   const hasInvites = hasTable("main_event_invites");
   const hasParticipants = hasTable("main_event_participants");
-  const selectEvent = `SELECT id, name, status${hasVisibility ? ", visibility" : ""} FROM main_events`;
+  const hasPlannedStart = eventColumns.has("planned_start_at");
+  const selectEvent = `SELECT id, name, status${hasVisibility ? ", visibility" : ""}${hasPlannedStart ? ", planned_start_at" : ""} FROM main_events`;
+
+  /**
+   * Selbst-Check-in nur, solange das Event läuft oder in den 12 Stunden vor dem geplanten Start.
+   * So checkt niemand Tage vorher von zu Hause ein, wenn der Link im Gruppenchat landet.
+   */
+  function checkinOpen(event: EventRow) {
+    if (event.status === "running") return true;
+    if (event.status !== "planned" || !event.planned_start_at) return false;
+    const start = Date.parse(event.planned_start_at);
+    return Number.isFinite(start) && start - CHECKIN_EARLY_MS <= Date.now();
+  }
 
   const eventOf = (id: string) => ctx.db.prepare(`${selectEvent} WHERE id = ?`).get(id) as EventRow | undefined;
 
@@ -127,7 +142,14 @@ export function register(ctx: ModuleContext) {
       .run(eventId, eventId);
   }
 
-  const planOf = (eventId: string) => ctx.db.prepare("SELECT * FROM seats_plans WHERE main_event_id = ?").get(eventId) as PlanRow | undefined;
+  /** Plan ohne die Bilddaten selbst (die liest nur die Bild-Route). */
+  const planOf = (eventId: string) =>
+    ctx.db
+      .prepare(
+        `SELECT main_event_id, image_type, image_data IS NOT NULL AS has_image, image_updated_at, self_select, checkin_token, updated_at
+         FROM seats_plans WHERE main_event_id = ?`
+      )
+      .get(eventId) as PlanRow | undefined;
 
   /** Plan anlegen, falls es noch keinen gibt (Standard: freie Platzwahl an, noch kein QR-Geheimnis). */
   function ensurePlan(eventId: string) {
@@ -211,7 +233,7 @@ export function register(ctx: ModuleContext) {
       manage,
       ended,
       selfSelect,
-      image: plan?.image_data ? { type: plan.image_type, version: plan.image_updated_at } : null,
+      image: plan?.has_image ? { type: plan.image_type, version: plan.image_updated_at } : null,
       seats: seats.map((seat) => {
         const occupant = seat.user_id ? people.get(seat.user_id) : undefined;
         return {
@@ -298,7 +320,9 @@ export function register(ctx: ModuleContext) {
   ctx.router.get("/events/:eventId/image", (request, response) => {
     const entered = enter(request, response, String(request.params.eventId));
     if (!entered) return;
-    const plan = planOf(entered.event.id);
+    const plan = ctx.db.prepare("SELECT image_type, image_data FROM seats_plans WHERE main_event_id = ?").get(entered.event.id) as
+      | { image_type: string | null; image_data: string | null }
+      | undefined;
     if (!plan?.image_data || !plan.image_type || !sniffImage(Buffer.from(plan.image_data.slice(0, 24), "base64"))) {
       return fail(response, 404, "kein_bild");
     }
@@ -335,7 +359,7 @@ export function register(ctx: ModuleContext) {
       entityId: entered.event.id,
       metadata: { type, bytes: body.length }
     });
-    changed();
+    changed(entered.event.id);
     response.json(overview(entered.user, entered.event, true));
   });
 
@@ -346,7 +370,7 @@ export function register(ctx: ModuleContext) {
       .prepare("UPDATE seats_plans SET image_type = NULL, image_data = NULL, image_updated_at = NULL, updated_at = ? WHERE main_event_id = ?")
       .run(now(), entered.event.id);
     ctx.audit({ actor: actor(entered.user), action: "image_removed", summary: `Raumplan für ${entered.event.name} entfernt`, entityId: entered.event.id });
-    changed();
+    changed(entered.event.id);
     response.json(overview(entered.user, entered.event, true));
   });
 
@@ -357,7 +381,7 @@ export function register(ctx: ModuleContext) {
     if (!parsed.success) return fail(response, 400, "ungueltige_eingabe");
     ensurePlan(entered.event.id);
     ctx.db.prepare("UPDATE seats_plans SET self_select = ?, updated_at = ? WHERE main_event_id = ?").run(parsed.data.selfSelect ? 1 : 0, now(), entered.event.id);
-    changed();
+    changed(entered.event.id);
     response.json(overview(entered.user, entered.event, true));
   });
 
@@ -382,7 +406,7 @@ export function register(ctx: ModuleContext) {
       if (isUniqueError(error)) return fail(response, 409, "platzname_vergeben");
       throw error;
     }
-    changed();
+    changed(entered.event.id);
     response.status(201).json(overview(entered.user, entered.event, true));
   });
 
@@ -401,7 +425,7 @@ export function register(ctx: ModuleContext) {
       if (isUniqueError(error)) return fail(response, 409, "platzname_vergeben");
       throw error;
     }
-    changed();
+    changed(entered.event.id);
     response.json(overview(entered.user, entered.event, true));
   });
 
@@ -409,7 +433,7 @@ export function register(ctx: ModuleContext) {
     const entered = enterSeat(request, response, { write: true, manage: true, open: true });
     if (!entered) return;
     ctx.db.prepare("DELETE FROM seats_seats WHERE id = ?").run(entered.seat.id);
-    changed();
+    changed(entered.event.id);
     response.json(overview(entered.user, entered.event, true));
   });
 
@@ -438,7 +462,7 @@ export function register(ctx: ModuleContext) {
       entityId: seat.id,
       metadata: { mainEventId: event.id, userId: targetId, previousUserId: seat.user_id }
     });
-    changed();
+    changed(event.id);
     response.json(overview(user, event, true));
   });
 
@@ -477,7 +501,7 @@ export function register(ctx: ModuleContext) {
       if (error instanceof Error && (error.message === "platz_belegt" || isUniqueError(error))) return fail(response, 409, "platz_belegt");
       throw error;
     }
-    changed();
+    changed(event.id);
     response.json(overview(user, event, manage));
   });
 
@@ -538,6 +562,7 @@ export function register(ctx: ModuleContext) {
     return {
       event: { id: event.id, name: event.name, status: event.status },
       joined: isJoined(event.id, user.id),
+      checkinOpen: checkinOpen(event),
       checkedIn: Boolean(checkin),
       checkedInAt: checkin?.checked_in_at ?? null,
       seatLabel: seat?.label ?? null
@@ -557,13 +582,14 @@ export function register(ctx: ModuleContext) {
     if (!entered) return;
     const { user, event } = entered;
     if (event.status === "ended") return fail(response, 409, "event_beendet");
+    if (!checkinOpen(event)) return fail(response, 409, "checkin_noch_nicht_offen");
     if (!isJoined(event.id, user.id)) return fail(response, 409, "nicht_zugesagt");
     const result = ctx.db
       .prepare(
         "INSERT INTO seats_checkins (main_event_id, user_id, method, checked_in_by, checked_in_at) VALUES (?, ?, 'qr', ?, ?) ON CONFLICT DO NOTHING"
       )
       .run(event.id, user.id, user.id, now());
-    if (result.changes > 0) changed();
+    if (result.changes > 0) changed(event.id);
     response.setHeader("Cache-Control", "no-store");
     response.json({ ...checkinState(user, event), already: result.changes === 0 });
   });
@@ -596,7 +622,7 @@ export function register(ctx: ModuleContext) {
       entityId: event.id,
       metadata: { userId: target.id }
     });
-    changed();
+    changed(event.id);
     response.json(overview(user, event, true));
   });
 
@@ -604,6 +630,6 @@ export function register(ctx: ModuleContext) {
   ctx.on("user.deleted", ({ userId }) => {
     ctx.db.prepare("UPDATE seats_seats SET user_id = NULL, assigned_at = NULL WHERE user_id = ?").run(userId);
     ctx.db.prepare("DELETE FROM seats_checkins WHERE user_id = ?").run(userId);
-    changed();
+    changed(null);
   });
 }

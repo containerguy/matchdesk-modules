@@ -129,7 +129,8 @@ describe("Modul Sitzplan & Check-in", () => {
     await as(mod, "max").patch(`/seats/${two.id}`, { label: "A3" }).expect(409);
     view = (await as(mod, "max").delete(`/seats/${two.id}`).expect(200)).body;
     expect(view.seats).toHaveLength(2);
-    expect(mod.broadcasts.every((entry) => entry.event === "seats_changed" && entry.data === undefined)).toBe(true);
+    expect(mod.broadcasts.length).toBeGreaterThan(0);
+    expect(mod.broadcasts.every((entry) => entry.event === "seats_changed" && JSON.stringify(entry.data) === '{"mainEventId":"lan"}')).toBe(true);
   });
 
   it("gibt den Platz frei, wenn jemand absagt", async () => {
@@ -178,6 +179,20 @@ describe("Modul Sitzplan & Check-in", () => {
     await as(mod, "max").post("/checkin", { token }).expect(404);
     await as(mod, "max").post("/checkin", { token: renewed }).expect(200);
     expect(mod.audits.some((entry) => entry.action === "seats.token_renewed")).toBe(true);
+  });
+
+  it("Selbst-Check-in erst ab Start oder 12 Stunden vor dem geplanten Beginn", async () => {
+    const mod = await start();
+    mod.db.prepare("UPDATE main_events SET status = 'planned', planned_start_at = NULL WHERE id = 'lan'").run();
+    const { token } = (await as(mod, "max").get("/events/lan/checkin-token").expect(200)).body;
+    expect((await as(mod, "anna").post("/checkin/preview", { token }).expect(200)).body.checkinOpen).toBe(false);
+    await as(mod, "anna").post("/checkin", { token }).expect(409, { error: "checkin_noch_nicht_offen" });
+    mod.db.prepare("UPDATE main_events SET planned_start_at = ? WHERE id = 'lan'").run(new Date(Date.now() + 3 * 86_400_000).toISOString());
+    await as(mod, "anna").post("/checkin", { token }).expect(409);
+    mod.db.prepare("UPDATE main_events SET planned_start_at = ? WHERE id = 'lan'").run(new Date(Date.now() + 2 * 3_600_000).toISOString());
+    await as(mod, "anna").post("/checkin", { token }).expect(200);
+    // Von Hand geht es immer, solange das Event nicht beendet ist.
+    await as(mod, "max").put("/events/lan/checkins/u-max", { checkedIn: true }).expect(200);
   });
 
   it("Verwalter checken von Hand ein und nehmen den Check-in zurück", async () => {
