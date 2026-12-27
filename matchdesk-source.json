@@ -62,6 +62,13 @@
       },
       "versions": [
         {
+          "version": "1.2.0",
+          "matchdeskApi": 1,
+          "url": "https://github.com/containerguy/matchdesk-modules/releases/download/extras-v1.2.0/extras-1.2.0.tgz",
+          "sha256": "ba27f9eccee76b7a8db0faef3389c77232226dd4bfba8dfd89097eb9bfdc8655",
+          "publishedAt": "2026-12-27T19:57:28.397Z"
+        },
+        {
           "version": "1.1.0",
           "matchdeskApi": 1,
           "url": "https://github.com/containerguy/matchdesk-modules/releases/download/extras-v1.1.0/extras-1.1.0.tgz",
@@ -237,6 +244,13 @@
         "en": "Event updates and reminders through your own Telegram bot. Link your account with one click."
       },
       "versions": [
+        {
+          "version": "1.1.0",
+          "matchdeskApi": 1,
+          "url": "https://github.com/containerguy/matchdesk-modules/releases/download/telegram-v1.1.0/telegram-1.1.0.tgz",
+          "sha256": "320d16bb12cb59b0d4aa938952142f228ce1a118cf4b9b738e892ddbc22fce75",
+          "publishedAt": "2026-12-27T19:55:18.358Z"
+        },
         {
           "version": "1.0.2",
           "matchdeskApi": 1,
