@@ -45,7 +45,14 @@ const menuEntrySchema = z.object({
   icon: z.string().max(2000).optional(),
   order: z.number().int().min(0).max(1000).default(50),
   /** Nur sichtbar mit diesem Recht; fehlt es, sehen alle Angemeldeten den Eintrag. */
-  permission: z.string().optional()
+  permission: z.string().optional(),
+  /**
+   * Sammelseite: `mitmachen` (Standard, `#mitmachen/<id>/<path>`) oder `games` (Hauptmenüpunkt
+   * „Spiele“, `#games/<id>/<path>`, Seite ohne Seitenkopf und Karte). Ältere Kerne ignorieren das Feld.
+   */
+  section: z.enum(["mitmachen", "games"]).default("mitmachen"),
+  /** Kurzbeschreibung, z. B. für die Kachel in der Spieleauswahl. */
+  description: localizedTextSchema.optional()
 });
 
 export const moduleManifestSchema = z
@@ -69,10 +76,17 @@ export const moduleManifestSchema = z
     adminPage: z.boolean().default(false),
     /** Eigener Bereich im Profil (`#login/m-<id>`), gerendert von `Profile` aus client.mjs. */
     profile: z
-      .object({ label: localizedTextSchema, order: z.number().int().min(0).max(1000).default(50) })
+      .object({
+        label: localizedTextSchema,
+        order: z.number().int().min(0).max(1000).default(50),
+        /** Nur sichtbar mit diesem Recht; fehlt es, sehen alle Angemeldeten den Bereich. */
+        permission: z.string().optional()
+      })
       .optional(),
     /** Hinweis oben auf der Startseite, gerendert von `Notice` aus client.mjs. */
     startNotice: z.boolean().default(false),
+    /** Hinweiszeile je Event-Karte unter „Events“, gerendert von `EventNotice` aus client.mjs. */
+    eventNotice: z.boolean().default(false),
     /** Alle Tabellen des Moduls in FK-Reihenfolge (für Backup, Export und Deinstallation). */
     tables: z.array(z.string().regex(/^[a-z][a-z0-9_]*$/)).default([]),
     /** Namen von Umgebungsvariablen (ohne MATCHDESK_-Präfix), die das Modul lesen darf. */
@@ -93,6 +107,9 @@ export const moduleManifestSchema = z
       }
     }
     const keys = new Set(manifest.permissions.map((permission) => permission.key));
+    if (manifest.profile?.permission && !keys.has(manifest.profile.permission)) {
+      issue.addIssue({ code: "custom", message: `Profilbereich verweist auf unbekanntes Recht ${manifest.profile.permission}` });
+    }
     for (const entry of manifest.menu) {
       if (entry.permission && !keys.has(entry.permission)) {
         issue.addIssue({ code: "custom", message: `Menüpunkt verweist auf unbekanntes Recht ${entry.permission}` });
