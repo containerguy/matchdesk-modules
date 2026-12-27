@@ -313,6 +313,15 @@ export function dueSteamUsers(db: Database.Database, now: number, limit: number)
   return due.slice(0, limit).map((row) => ({ userId: row.userId, steamId: row.steamId }));
 }
 
+/** Der Kern löscht Benutzer weich (deleted_at), ON DELETE CASCADE greift dann nicht. */
+export function purgeDeletedUsers(db: Database.Database) {
+  db.transaction(() => {
+    for (const table of ["presence_library_games", "presence_library_status"]) {
+      db.prepare(`DELETE FROM ${table} WHERE user_id IN (SELECT id FROM users WHERE deleted_at IS NOT NULL)`).run();
+    }
+  })();
+}
+
 // ---------- Abgleich ----------
 
 /** „CS2=730; AoE2=813780“: Titel aus dem Spielkatalog, deren Steam-Name anders lautet. */
@@ -394,7 +403,9 @@ export function queryOwnership(db: Database.Database, queries: OwnershipQuery[],
       // Häufigste Steam-App-ID unter den Treffern: so zählen auch Bibliotheken, in denen der
       // Name leicht anders heißt, solange die App-ID dieselbe ist.
       const counts = new Map<string, number>();
-      for (const hit of hits) if (hit.launcher === "steam" && hit.appId) counts.set(hit.appId, (counts.get(hit.appId) ?? 0) + 1);
+      // Nur Daten aus der Steam Web API zählen: Agent-Meldungen könnte jeder fälschen und so einen
+      // Titel auf die App-ID eines anderen Spiels umbiegen.
+      for (const hit of hits) if (hit.source === "steam" && hit.appId) counts.set(hit.appId, (counts.get(hit.appId) ?? 0) + 1);
       steamAppId = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
     }
     if (steamAppId) hits = hits.concat(byApp.all(steamAppId) as Hit[]);

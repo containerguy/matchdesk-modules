@@ -41,8 +41,11 @@ export function GameOwners({
   gameTitle,
   mainEventId,
   gameEventId,
-  joinedCount
+  joinedCount,
+  userId
 }: {
+  /** Angemeldeter Benutzer: gehört zum Cache-Schlüssel, damit nach einem Wechsel nichts Fremdes bleibt. */
+  userId: string;
   gameTitle: string;
   mainEventId: string | null;
   gameEventId: string | null;
@@ -52,13 +55,13 @@ export function GameOwners({
   const [item, setItem] = useState<OwnershipItem | null>(null);
   useEffect(() => {
     let cancelled = false;
-    loadOwnership({ title: gameTitle, mainEventId, gameEventId }, joinedCount ?? "")
+    loadOwnership({ title: gameTitle, mainEventId, gameEventId }, `${userId}|${joinedCount ?? ""}`)
       .then((next) => !cancelled && setItem(next))
       .catch(() => !cancelled && setItem(null));
     return () => {
       cancelled = true;
     };
-  }, [gameTitle, mainEventId, gameEventId, joinedCount]);
+  }, [gameTitle, mainEventId, gameEventId, joinedCount, userId]);
 
   const text = item ? ownershipText(item, t) : null;
   if (!text) return null;

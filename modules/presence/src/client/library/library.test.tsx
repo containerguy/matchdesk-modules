@@ -59,8 +59,8 @@ describe("GameOwners", () => {
     });
     const view = await render(
       <>
-        <GameOwners gameTitle="Counter-Strike 2" mainEventId="lan" gameEventId="r1" joinedCount={4} />
-        <GameOwners gameTitle="Tetris" mainEventId={null} gameEventId={null} joinedCount={null} />
+        <GameOwners userId="u1" gameTitle="Counter-Strike 2" mainEventId="lan" gameEventId="r1" joinedCount={4} />
+        <GameOwners userId="u1" gameTitle="Tetris" mainEventId={null} gameEventId={null} joinedCount={null} />
       </>
     );
     expect(requestJsonMock).toHaveBeenCalledTimes(1);
@@ -84,13 +84,13 @@ describe("GameOwners", () => {
       showNames: false,
       items: [{ title: "Valheim", scope: "all", steamAppId: "892970", ownerCount: 7, installedCount: 0, missingCount: 0, unknownCount: 0 }]
     });
-    const view = await render(<GameOwners gameTitle="Valheim" mainEventId={null} gameEventId={null} joinedCount={null} />);
+    const view = await render(<GameOwners userId="u1" gameTitle="Valheim" mainEventId={null} gameEventId={null} joinedCount={null} />);
     expect(view.textContent).toBe("7 haben das Spiel");
   });
 
   it("bleibt still, wenn die Abfrage scheitert", async () => {
     requestJsonMock.mockRejectedValue(new Error("modul_inaktiv"));
-    const view = await render(<GameOwners gameTitle="Valheim" mainEventId={null} gameEventId={null} joinedCount={null} />);
+    const view = await render(<GameOwners userId="u1" gameTitle="Valheim" mainEventId={null} gameEventId={null} joinedCount={null} />);
     expect(view.textContent).toBe("");
   });
 });

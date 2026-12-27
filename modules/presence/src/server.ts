@@ -16,6 +16,7 @@ import {
 import {
   clearSteamLibrary,
   dueSteamUsers,
+  purgeDeletedUsers,
   fetchSteamOwnedGames,
   getMyLibrary,
   installedReportSchema,
@@ -73,6 +74,10 @@ export const AGENT_INSTALLER_NAME = "Mitspielzentrale-Agent-Setup.exe";
 const STEAM_SYNC_INTERVAL_MS = 5 * 60_000;
 const STEAM_SYNC_BATCH = 4;
 const MANUAL_REFRESH_MS = 2 * 60_000;
+/** Jeder Steam-Abruf eines Benutzers, egal wodurch ausgelöst: höchstens alle 2 Minuten. */
+const STEAM_MIN_INTERVAL_MS = 2 * 60_000;
+/** Und insgesamt höchstens so viele Abrufe pro Minute (Steam erlaubt rund 100 000 am Tag). */
+const STEAM_CALLS_PER_MINUTE = 20;
 const MAX_OWNERSHIP_ITEMS = 60;
 
 const ownershipRequestSchema = z.object({
@@ -145,6 +150,8 @@ export function register(ctx: ModuleContext, options: PresenceOptions = {}) {
   const steamFetch: typeof fetch = options.fetch ?? ((...args) => ctx.http.fetch(...args));
   const syncing = new Map<string, Promise<void>>();
   const lastManualRefresh = new Map<string, number>();
+  const lastSteamAttempt = new Map<string, number>();
+  let steamWindow = { start: 0, count: 0 };
   let stopped = false;
   ctx.onStop(() => {
     stopped = true;
@@ -155,6 +162,14 @@ export function register(ctx: ModuleContext, options: PresenceOptions = {}) {
     if (running) return running;
     const key = steamKey();
     if (!key || isOptedOut(db, userId)) return Promise.resolve();
+    // Kontowechsel oder An/Aus im Sekundentakt dürfen das Kontingent des Schlüssels nicht leeren:
+    // zu früh → überspringen, der nächste geplante Lauf holt es nach.
+    const t = now();
+    if (t - (lastSteamAttempt.get(userId) ?? -Infinity) < STEAM_MIN_INTERVAL_MS) return Promise.resolve();
+    if (t - steamWindow.start >= 60_000) steamWindow = { start: t, count: 0 };
+    if (steamWindow.count >= STEAM_CALLS_PER_MINUTE) return Promise.resolve();
+    steamWindow.count += 1;
+    lastSteamAttempt.set(userId, t);
     const task = fetchSteamOwnedGames(steamFetch, key, steamId)
       .then((result) => {
         if (stopped) return;
@@ -175,6 +190,8 @@ export function register(ctx: ModuleContext, options: PresenceOptions = {}) {
   }
 
   async function syncDue() {
+    // Gelöschte Benutzer (der Kern löscht weich): Bibliothek nicht aufbewahren.
+    purgeDeletedUsers(db);
     if (!steamKey()) return;
     for (const { userId, steamId } of dueSteamUsers(db, now(), STEAM_SYNC_BATCH)) {
       if (stopped) return;
@@ -393,8 +410,9 @@ export function register(ctx: ModuleContext, options: PresenceOptions = {}) {
       response.status(400).json({ error: "ungueltige_meldung" });
       return;
     }
-    storeInstalled(db, userId, parsed.data.installed);
-    response.status(204).end();
+    // stored: false (Abgleich aus) sagt dem Agenten, dass er die Liste später noch einmal schicken soll.
+    const stored = storeInstalled(db, userId, parsed.data.installed);
+    response.json({ stored });
   });
 
   router.get("/library/me", (request, response) => {

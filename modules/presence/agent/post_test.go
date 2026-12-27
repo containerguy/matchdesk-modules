@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 )
 
 func TestPostSendsOnlyGames(t *testing.T) {
@@ -103,5 +104,25 @@ func TestInstalledFingerprintIgnoresOrder(t *testing.T) {
 	}
 	if installedFingerprint(a) == installedFingerprint(a[:1]) {
 		t.Fatal("fingerprint must change when a game is removed")
+	}
+}
+
+func TestPostInstalledNotStored(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"stored":false}`))
+	}))
+	defer srv.Close()
+	if err := postInstalled(srv.URL, "k", nil); err != errNotStored {
+		t.Fatalf("want errNotStored, got %v", err)
+	}
+}
+
+func TestNextBackoff(t *testing.T) {
+	if nextBackoff(0) != installedBackoffMin || nextBackoff(installedBackoffMin) != 2*installedBackoffMin {
+		t.Fatal("backoff must start at the minimum and double")
+	}
+	if nextBackoff(5*time.Hour) != installedBackoffMax {
+		t.Fatal("backoff must stop at the maximum")
 	}
 }

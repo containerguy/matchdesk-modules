@@ -61,6 +61,9 @@ const maxInstalled = 3000
 // errNotSupported: the server's module is older and has no /agent/installed yet.
 var errNotSupported = errors.New("not supported by server")
 
+// errNotStored: the server took the list but did not keep it (matching is off in the profile).
+var errNotStored = errors.New("not stored by server")
+
 // postInstalled sends the installed games for "who has the game?": title, launcher and
 // app ID only, never install folders.
 func postInstalled(server, token string, games []InstalledGame) error {
@@ -80,11 +83,20 @@ func postInstalled(server, token string, games []InstalledGame) error {
 		list = append(list, game{Title: g.Title, Launcher: g.Launcher, AppID: g.AppID})
 	}
 	body, _ := json.Marshal(map[string]any{"installed": list})
-	_, err := send(server, token, http.MethodPut, "/agent/installed", body)
+	out, err := send(server, token, http.MethodPut, "/agent/installed", body)
 	if err != nil && err.Error() == "HTTP 404" {
 		return errNotSupported
 	}
-	return err
+	if err != nil {
+		return err
+	}
+	var answer struct {
+		Stored *bool `json:"stored"`
+	}
+	if json.Unmarshal(out, &answer) == nil && answer.Stored != nil && !*answer.Stored {
+		return errNotStored
+	}
+	return nil
 }
 
 // installedFingerprint changes whenever the list of installed games changes.

@@ -15,6 +15,9 @@ const (
 	// server without the endpoint is asked again only once a day.
 	installedEvery      = 6 * time.Hour
 	installedRetryAfter = 24 * time.Hour
+	// After a failed or discarded send: wait 5 min, doubling up to 6 h.
+	installedBackoffMin = 5 * time.Minute
+	installedBackoffMax = 6 * time.Hour
 )
 
 // Report is one detection run. Only Playing (title, launcher, app ID) and Steam are sent.
@@ -54,6 +57,8 @@ type Agent struct {
 	installedSent   string
 	installedAt     time.Time
 	installedNotSup time.Time
+	installedRetry  time.Time     // no new attempt before this time
+	installedWait   time.Duration // current backoff
 
 	wake chan struct{}
 	stop chan struct{}
@@ -80,6 +85,7 @@ func (a *Agent) load() {
 	a.status = Status{}
 	a.lastVersion = time.Time{}
 	a.installedSent, a.installedAt, a.installedNotSup = "", time.Time{}, time.Time{}
+	a.installedRetry, a.installedWait = time.Time{}, 0
 	a.mu.Unlock()
 }
 
@@ -208,7 +214,7 @@ func (a *Agent) tick() {
 	}
 	fingerprint := installedFingerprint(r.Installed)
 	sendInstalled := err == nil && !cfg.NoLibrary && r.Installed != nil &&
-		time.Since(a.installedNotSup) >= installedRetryAfter &&
+		time.Since(a.installedNotSup) >= installedRetryAfter && !time.Now().Before(a.installedRetry) &&
 		(fingerprint != a.installedSent || time.Since(a.installedAt) >= installedEvery)
 	a.mu.Unlock()
 
@@ -218,10 +224,16 @@ func (a *Agent) tick() {
 		switch {
 		case ierr == nil:
 			a.installedSent, a.installedAt = fingerprint, time.Now()
+			a.installedRetry, a.installedWait = time.Time{}, 0
 		case errors.Is(ierr, errNotSupported):
 			a.installedNotSup = time.Now()
 		default:
-			log.Printf("installed: %v", ierr)
+			// Also errNotStored: matching is off; try again later in case it is switched on.
+			if !errors.Is(ierr, errNotStored) {
+				log.Printf("installed: %v", ierr)
+			}
+			a.installedWait = nextBackoff(a.installedWait)
+			a.installedRetry = time.Now().Add(a.installedWait)
 		}
 		a.mu.Unlock()
 	}
@@ -239,6 +251,16 @@ func (a *Agent) tick() {
 	a.changed()
 }
 
+func nextBackoff(current time.Duration) time.Duration {
+	if current < installedBackoffMin {
+		return installedBackoffMin
+	}
+	if next := current * 2; next < installedBackoffMax {
+		return next
+	}
+	return installedBackoffMax
+}
+
 // DetectOnce runs one detection. withAccount adds the signed-in Steam account.
 func DetectOnce(known []KnownExe, withAccount bool) Report {
 	installed, launchers := InstalledGames()
@@ -253,6 +275,11 @@ func DetectOnce(known []KnownExe, withAccount bool) Report {
 		log.Printf("process list: %v", err)
 	}
 	host, _ := os.Hostname()
+	// A launcher found but no games: send an empty list so the server forgets old entries.
+	// No launcher at all (nil): nothing to report.
+	if installed == nil && len(launchers) > 0 {
+		installed = []InstalledGame{}
+	}
 	r := Report{Host: host, Time: time.Now().UTC(), Playing: Detect(procs, installed, known, appID, steamNames), Launcher: launchers, Installed: installed}
 	if withAccount {
 		r.Steam = CurrentSteamAccount()

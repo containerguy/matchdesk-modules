@@ -193,7 +193,7 @@ describe("Wer hat das Spiel?", () => {
           "kaputt"
         ]
       })
-      .expect(204);
+      .expect(200, { stored: true });
     await request(mod!.app).put(`${base}/agent/installed`).send({ installed: [] }).expect(401);
 
     const library = await as("anna").get("/library/me").expect(200);
@@ -203,7 +203,7 @@ describe("Wer hat das Spiel?", () => {
 
     const body = await ownership("ben", [{ title: "Battlefield 2042" }, { title: "Counter-Strike 2" }]);
     expect(body.items[0]).toMatchObject({ ownerCount: 1, installedCount: 1, owners: [{ name: "Anna", installed: true, owned: false }] });
-    expect(body.items[1]).toMatchObject({ steamAppId: "730", ownerCount: 1 });
+    expect(body.items[1]).toMatchObject({ steamAppId: null, ownerCount: 1 });
   });
 
   it("findet Spiele über App-ID-Zuordnungen, wenn der Titel bei Steam anders heißt", async () => {
@@ -227,7 +227,8 @@ describe("Wer hat das Spiel?", () => {
 
   it("Abgleich aus: Bibliothek wird gelöscht, nicht mehr gelesen und nicht mehr gezählt", async () => {
     const steam = fakeSteam({ [STEAM_IDS.anna]: [{ appid: 730, name: "Counter-Strike 2" }] });
-    await start({ fetch: steam.fetchImpl });
+    let clock = Date.parse("2026-12-27T20:00:00Z");
+    await start({ fetch: steam.fetchImpl, now: () => clock });
     await linkSteam("anna");
     const off = await as("anna").put("/library/me", { optedOut: true }).expect(200);
     expect(off.body).toMatchObject({ optedOut: true, steam: { status: null } });
@@ -239,6 +240,8 @@ describe("Wer hat das Spiel?", () => {
     await as("anna").put("/accounts/me", { steam: STEAM_IDS.anna }).expect(200);
     expect(steam.calls.length).toBe(callsBefore);
 
+    await as("anna").put("/agent/installed", { installed: [{ title: "Valheim", launcher: "steam", appId: "892970" }] }).expect(200, { stored: false });
+    clock += 3 * 60_000;
     const on = await as("anna").put("/library/me", { optedOut: false }).expect(200);
     expect(on.body.optedOut).toBe(false);
     await linkSteam("anna");
@@ -283,5 +286,37 @@ describe("Wer hat das Spiel?", () => {
     await request(mod!.app).get(`${base}/library/me`).expect(401);
     await as("anna").post("/ownership", { items: Array.from({ length: 61 }, () => ({ title: "x" })) }).expect(400);
     await as("anna").put("/library/me", { optedOut: "ja" }).expect(400);
+  });
+  it("Kontowechsel im Sekundentakt löst höchstens einen Steam-Abruf alle 2 Minuten aus", async () => {
+    const steam = fakeSteam({ [STEAM_IDS.anna]: [{ appid: 730, name: "Counter-Strike 2" }] });
+    await start({ fetch: steam.fetchImpl });
+    await linkSteam("anna");
+    for (let i = 0; i < 5; i += 1) {
+      await as("anna").put("/accounts/me", { steam: STEAM_IDS.ben }).expect(200);
+      await as("anna").put("/accounts/me", { steam: STEAM_IDS.anna }).expect(200);
+      await as("anna").put("/library/me", { optedOut: true }).expect(200);
+      await as("anna").put("/library/me", { optedOut: false }).expect(200);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(steam.calls).toHaveLength(1);
+  });
+
+  it("Agent-Meldungen können einen Titel nicht auf die App-ID eines anderen Spiels umbiegen", async () => {
+    const steam = fakeSteam({ [STEAM_IDS.anna]: [{ appid: 730, name: "Counter-Strike 2" }] });
+    await start({ fetch: steam.fetchImpl });
+    await linkSteam("anna");
+    await as("ben").put("/agent/installed", { installed: [{ title: "Valorant", launcher: "steam", appId: "730" }] }).expect(200);
+    const body = await ownership("carla", [{ title: "Valorant" }]);
+    expect(body.items[0]).toMatchObject({ steamAppId: null, ownerCount: 1, owners: [{ name: "Ben" }] });
+  });
+
+  it("räumt die Bibliothek gelöschter Benutzer weg", async () => {
+    await start({ secrets: {} });
+    await as("anna").put("/agent/installed", { installed: [{ title: "Valheim", launcher: "steam" }] }).expect(200);
+    mod!.db.prepare("UPDATE users SET deleted_at = ? WHERE username = 'anna'").run(new Date().toISOString());
+    const { purgeDeletedUsers } = await import("../src/server/library");
+    purgeDeletedUsers(mod!.db);
+    expect(mod!.db.prepare("SELECT COUNT(*) AS n FROM presence_library_games").get()).toEqual({ n: 0 });
+    expect(mod!.db.prepare("SELECT COUNT(*) AS n FROM presence_library_status").get()).toEqual({ n: 0 });
   });
 });

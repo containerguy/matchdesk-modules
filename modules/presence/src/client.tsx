@@ -21,8 +21,8 @@ function Profile() {
 }
 
 /** „Wer hat das Spiel?“ unter jeder Runde und in Spiel-Abstimmungen (Manifest `gameNotice`). */
-function GameNotice({ gameTitle, mainEventId, gameEventId, joinedCount }: ModuleGameNoticeProps) {
-  return <GameOwners gameTitle={gameTitle} mainEventId={mainEventId} gameEventId={gameEventId} joinedCount={joinedCount ?? null} />;
+function GameNotice({ user, gameTitle, mainEventId, gameEventId, joinedCount }: ModuleGameNoticeProps) {
+  return <GameOwners userId={user.id} gameTitle={gameTitle} mainEventId={mainEventId} gameEventId={gameEventId} joinedCount={joinedCount ?? null} />;
 }
 
 /** Startseite: fragt nach fehlenden Spielkonten, bis sie gepflegt oder „nicht mehr fragen“ ist. */
