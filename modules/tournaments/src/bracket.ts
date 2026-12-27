@@ -198,9 +198,32 @@ export function seedFromGroups(tables: ReadonlyArray<readonly StandingRow[]>, ad
   return seeded;
 }
 
-/** Teams aus Angemeldeten: zufällig gemischt, Größen unterscheiden sich höchstens um 1. */
+/**
+ * Erste K.-o.-Runde nach Gruppen: Paarungen aus derselben Gruppe auflösen, indem die zweite Seite mit der
+ * zweiten Seite eines anderen Matches getauscht wird (bei 3, 5, 6 … Gruppen liefert die Setzreihenfolge allein
+ * sonst z. B. C1 gegen C2). Freilose (null) bleiben, wo sie sind.
+ */
+export function separateGroups(matches: PlannedMatch[], groupOf: ReadonlyMap<string, number | null>): PlannedMatch[] {
+  const result = matches.map((match) => ({ ...match }));
+  const first = result.filter((match) => match.roundNo === 1);
+  const clash = (a: string | null, b: string | null) => Boolean(a && b && groupOf.get(a) !== undefined && groupOf.get(a) === groupOf.get(b));
+  for (const match of first) {
+    if (!clash(match.entryA, match.entryB)) continue;
+    const partner = first.find(
+      (other) =>
+        other !== match &&
+        other.entryB !== null &&
+        !clash(match.entryA, other.entryB) &&
+        !clash(other.entryA, match.entryB)
+    );
+    if (partner) [match.entryB, partner.entryB] = [partner.entryB, match.entryB];
+  }
+  return result;
+}
+
+/** Teams aus Angemeldeten: zufällig gemischt, keins größer als `teamSize`, Größen unterscheiden sich höchstens um 1. */
 export function drawTeams<T>(players: readonly T[], teamSize: number, random: () => number = Math.random): T[][] {
-  const count = Math.max(2, Math.floor(players.length / teamSize));
+  const count = Math.max(2, Math.ceil(players.length / teamSize));
   const teams: T[][] = Array.from({ length: count }, () => []);
   shuffle(players, random).forEach((player, index) => teams[index % count]!.push(player));
   return teams;

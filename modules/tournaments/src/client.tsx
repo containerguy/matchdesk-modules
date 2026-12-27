@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { ModuleClientHost, ModuleEventNoticeProps, ModuleKioskProps, ModulePageProps } from "@matchdesk/module-sdk";
 
 type Format = "ko" | "groups" | "groups_ko";
@@ -173,14 +173,18 @@ export default function createModule(host: ModuleClientHost) {
   function useLoad<T>(path: string | null) {
     const [data, setData] = useState<T | null>(null);
     const [error, setError] = useState<string | null>(null);
+    const latest = useRef(0);
     const load = useCallback(() => {
       if (!path) return;
+      // Nur die jüngste Anfrage zählt (Filterwechsel, Echtzeit-Neuladen).
+      const ticket = ++latest.current;
       api<T>(path)
         .then((next) => {
+          if (ticket !== latest.current) return;
           setData(next);
           setError(null);
         })
-        .catch((caught: unknown) => setError(errorText(caught)));
+        .catch((caught: unknown) => ticket === latest.current && setError(errorText(caught)));
     }, [path]);
     useEffect(() => {
       setData(null);
@@ -764,6 +768,7 @@ export default function createModule(host: ModuleClientHost) {
 
         {pickedMatch ? (
           <ResultForm
+            key={pickedMatch.id}
             tournament={tournament}
             match={pickedMatch}
             onDone={(next) => {

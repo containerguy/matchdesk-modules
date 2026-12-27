@@ -160,6 +160,7 @@ describe("Turniere", () => {
     await as(mod, a).post(`/matches/${m1!.id}/report`, { scoreA: 2, scoreB: 0 }).expect(200);
     const disputed = (await as(mod, b).post(`/matches/${m1!.id}/report`, { scoreA: 0, scoreB: 2 }).expect(200)).body as Tournament;
     expect(disputed.matches.find((match) => match.id === m1!.id)!.status).toBe("disputed");
+    expect((await detail(mod, id, a)).matches.find((match) => match.id === m1!.id)!.canReport).toBe(false);
     await as(mod, a).post(`/matches/${m1!.id}/report`, { scoreA: 2, scoreB: 0 }).expect(409);
     await as(mod, a).put(`/matches/${m1!.id}/result`, { scoreA: 2, scoreB: 0 }).expect(403);
     await as(mod, "orga").put(`/matches/${m1!.id}/result`, { scoreA: 0, scoreB: 2 }).expect(200);

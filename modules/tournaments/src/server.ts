@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { ModuleContext, ModuleKioskScope, ModuleUser } from "@matchdesk/module-sdk";
 import {
   distributeIntoGroups,
+  separateGroups,
   drawTeams,
   koRoundCount,
   nextKoSlot,
@@ -357,7 +358,8 @@ export function register(ctx: ModuleContext) {
           reportedByEntry: match.reported_by_entry,
           report: match.report_a !== null && match.report_b !== null ? { a: match.report_a, b: match.report_b } : null,
           counter: match.counter_a !== null && match.counter_b !== null ? { a: match.counter_a, b: match.counter_b } : null,
-          canReport: open && involved && play && mode !== "organizer",
+          // Strittig: nur noch die Orga entscheidet (bei "direct" gibt es keinen Streit).
+          canReport: open && involved && play && mode !== "organizer" && !(mode === "confirm" && match.status === "disputed"),
           canConfirm: open && involved && play && mode === "confirm" && otherSide,
           canDecide: manage && tournament.status !== "signup" && match.status !== "bye" && match.status !== "waiting"
         };
@@ -475,7 +477,8 @@ export function register(ctx: ModuleContext) {
         tables.map((group) => group.table),
         tournament.advance_per_group
       );
-      insertMatches(tournamentId, planKnockout(seeded));
+      const groupOf = new Map(entriesOf(tournamentId).map((entry) => [entry.id, entry.group_no]));
+      insertMatches(tournamentId, separateGroups(planKnockout(seeded), groupOf));
       for (const match of db
         .prepare("SELECT * FROM tournaments_matches WHERE tournament_id = ? AND stage = 'ko' AND round_no = 1 AND status = 'ready'")
         .all(tournamentId) as MatchRow[]) {
@@ -757,6 +760,7 @@ export function register(ctx: ModuleContext) {
   }
 
   function addSignup(tournament: TournamentRow, userId: string) {
+    if (db.prepare("SELECT 1 FROM tournaments_signups WHERE tournament_id = ? AND user_id = ?").get(tournament.id, userId)) return;
     const count = (db.prepare("SELECT COUNT(*) AS count FROM tournaments_signups WHERE tournament_id = ?").get(tournament.id) as { count: number }).count;
     if (count >= tournament.max_entries * tournament.team_size) throw new HttpError(409, "turnier_voll");
     db.prepare("INSERT OR IGNORE INTO tournaments_signups (tournament_id, user_id, created_at) VALUES (?, ?, ?)").run(tournament.id, userId, now());
@@ -1195,8 +1199,9 @@ export function register(ctx: ModuleContext) {
         .prepare(
           `SELECT ${userName} AS name, COUNT(*) AS wins FROM tournaments_round_winners w
            JOIN tournaments_round_results r ON r.game_event_id = w.game_event_id
+           JOIN game_events g ON g.id = r.game_event_id
            JOIN users u ON u.id = w.user_id
-           WHERE r.main_event_id = ? GROUP BY w.user_id ORDER BY wins DESC, name LIMIT 10`
+           WHERE g.main_event_id = ? ${roundsNotDeleted} GROUP BY w.user_id ORDER BY wins DESC, name LIMIT 10`
         )
         .all(mainEventId) as Array<{ name: string | null; wins: number }>;
       const tournaments = (db.prepare("SELECT * FROM tournaments_tournaments WHERE main_event_id = ? ORDER BY created_at").all(mainEventId) as TournamentRow[]).map(
@@ -1352,8 +1357,9 @@ export function register(ctx: ModuleContext) {
       };
     });
     const roundWhere = [
-      ids.length ? `r.main_event_id IN (${ids.map(() => "?").join(", ")})` : null,
-      scope.includeUnassigned ? "r.main_event_id IS NULL" : null
+      // Event der Runde selbst, nicht die Kopie beim Eintragen: eine später verschobene Runde zählt dort, wo sie jetzt ist.
+      ids.length ? `g.main_event_id IN (${ids.map(() => "?").join(", ")})` : null,
+      scope.includeUnassigned ? "g.main_event_id IS NULL" : null
     ].filter(Boolean);
     const recentRounds = db
       .prepare(

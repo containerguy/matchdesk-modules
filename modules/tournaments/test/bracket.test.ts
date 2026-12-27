@@ -6,6 +6,7 @@ import {
   planKnockout,
   planRoundRobin,
   seedFromGroups,
+  separateGroups,
   seedOrder,
   standings
 } from "../src/bracket";
@@ -98,12 +99,27 @@ describe("Turnierlogik", () => {
     ]);
   });
 
+  it("trennt Gruppen in der ersten K.-o.-Runde auch bei drei Gruppen", () => {
+    const row = (entryId: string) => ({ entryId, played: 0, wins: 0, draws: 0, losses: 0, scored: 0, conceded: 0, points: 0 });
+    for (const advance of [2, 3]) {
+      const tables = ["A", "B", "C"].map((group) => Array.from({ length: advance }, (_, place) => row(`${group}${place + 1}`)));
+      const groupOf = new Map(tables.flat().map((entry) => [entry.entryId, entry.entryId.charCodeAt(0)]));
+      const plan = separateGroups(planKnockout(seedFromGroups(tables, advance)), groupOf);
+      for (const match of plan.filter((entry) => entry.roundNo === 1 && entry.entryA && entry.entryB)) {
+        expect(groupOf.get(match.entryA!)).not.toBe(groupOf.get(match.entryB!));
+      }
+      expect(plan.filter((entry) => entry.roundNo === 1).flatMap((entry) => [entry.entryA, entry.entryB]).filter(Boolean).sort()).toEqual(
+        tables.flat().map((entry) => entry.entryId).sort()
+      );
+    }
+  });
+
   it("lost Teams mit fast gleicher Größe aus", () => {
     let seed = 1;
     const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     const teams = drawTeams(["a", "b", "c", "d", "e", "f", "g"], 2, random);
-    expect(teams).toHaveLength(3);
-    expect(teams.map((team) => team.length).sort()).toEqual([2, 2, 3]);
+    expect(teams).toHaveLength(4);
+    expect(teams.map((team) => team.length).sort()).toEqual([1, 2, 2, 2]);
     expect(teams.flat().sort()).toEqual(["a", "b", "c", "d", "e", "f", "g"]);
   });
 });
