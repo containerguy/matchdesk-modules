@@ -1,0 +1,11 @@
+{
+  "name": "@matchdesk-modules/seats",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Sitzplan auf einem Raumplan-Bild und Check-in per QR-Code am Eingang, pro Event.",
+  "license": "GPL-3.0-only",
+  "dependencies": {
+    "qrcode-generator": "^1.4.4"
+  }
+}
