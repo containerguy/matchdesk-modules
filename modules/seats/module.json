@@ -1,0 +1,59 @@
+{
+  "id": "seats",
+  "name": {
+    "de": "Sitzplan & Check-in",
+    "en": "Seating & check-in"
+  },
+  "description": {
+    "de": "Raumplan als Bild mit Plätzen pro Event. Teilnehmer wählen ihren Platz und checken per QR-Code am Eingang ein.",
+    "en": "Floor plan image with seats per event. Participants pick their seat and check in at the door via QR code."
+  },
+  "author": "Matchdesk",
+  "homepage": "https://github.com/containerguy/matchdesk-modules/tree/main/modules/seats",
+  "license": "GPL-3.0-only",
+  "permissions": [
+    {
+      "key": "seats.view",
+      "label": {
+        "de": "Sitzplan sehen, Platz wählen und einchecken",
+        "en": "See seating, pick a seat and check in"
+      },
+      "defaultRoles": [
+        "user"
+      ]
+    },
+    {
+      "key": "seats.manage",
+      "label": {
+        "de": "Sitzplan und Check-in verwalten",
+        "en": "Manage seating and check-in"
+      },
+      "description": {
+        "de": "Raumplan und Plätze pflegen, Teilnehmer einchecken, QR-Code erneuern. Pro Event vergebbar.",
+        "en": "Edit floor plan and seats, check people in, renew the QR code. Can be granted per event."
+      },
+      "scopable": true,
+      "defaultRoles": [
+        "organizer"
+      ]
+    }
+  ],
+  "menu": [
+    {
+      "path": "",
+      "label": {
+        "de": "Sitzplan",
+        "en": "Seating"
+      },
+      "icon": "M5 11V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v6h1a1 1 0 0 1 1 1v2h-2v6h-2v-6H7v6H5v-6H3v-2a1 1 0 0 1 1-1zm2 0h10V5H7z",
+      "order": 46,
+      "permission": "seats.view"
+    }
+  ],
+  "eventNotice": true,
+  "tables": [
+    "seats_plans",
+    "seats_seats",
+    "seats_checkins"
+  ]
+}
