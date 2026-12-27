@@ -181,6 +181,10 @@ export default function createModule(host: ModuleClientHost) {
                     .join(", ")}
                 </small>
               ) : null}
+              {poll.kind === "game" && host.GameNotices ? (
+                // Andere Module (z. B. „Spielt gerade“) sagen hier, wer das Spiel hat. Kerne bis 0.24 haben das nicht.
+                <host.GameNotices gameTitle={option.label} mainEventId={poll.mainEventId} />
+              ) : null}
             </li>
           ))}
         </ul>

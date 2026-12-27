@@ -189,6 +189,17 @@ export type ModuleClientHost = {
   t: (key: string, vars?: Record<string, string | number>) => string;
   api: <T = unknown>(path: string, init?: RequestInit) => Promise<T>;
   onRealtime: (event: string, handler: (data: unknown) => void) => () => void;
+  /**
+   * Hinweiszeilen anderer Module zu einem Spiel (Manifest `gameNotice`), z. B. „5 von 8 besitzen es“,
+   * zum Einbetten in die eigene Oberfläche. Fehlt bei Matchdesk-Kernen bis 0.24: vorher prüfen.
+   */
+  GameNotices?: ComponentType<ModuleGameNoticesProps>;
+};
+
+export type ModuleGameNoticesProps = {
+  gameTitle: string;
+  /** Event, auf das sich die Angabe bezieht (z. B. nur dessen Teilnehmer zählen); null = alle. */
+  mainEventId?: string | null;
 };
 
 export type ModuleClientUser = { id: string; username: string; role: UserRole; displayName?: string | null };
@@ -217,6 +228,17 @@ export type ModuleEventNoticeProps = {
   permissions: string[];
 };
 
+export type ModuleGameNoticeProps = {
+  user: ModuleClientUser;
+  gameTitle: string;
+  mainEventId: string | null;
+  /** Runde, wenn die Zeile in einer Runde steht; sonst null (z. B. eingebettet in eine Abstimmung). */
+  gameEventId: string | null;
+  /** „Dabei“ in der Runde (null außerhalb von Runden). Ändert sich die Zahl, rendert der Slot neu. */
+  joinedCount: number | null;
+  permissions: string[];
+};
+
 /**
  * Props der Kiosk-Tafel. Der Kiosk läuft ohne Anmeldung, `host.api` hat dort keine Sitzung: alle Daten
  * kommen über `data` (alle 30 Sekunden neu).
@@ -236,6 +258,8 @@ export type ModuleClientDefinition = {
   Notice?: ComponentType<ModuleNoticeProps>;
   /** Hinweiszeile in einer Event-Karte (Manifest `eventNotice`); `null`, wenn nichts zu sagen ist. */
   EventNotice?: ComponentType<ModuleEventNoticeProps>;
+  /** Hinweiszeile zu einem Spiel (Manifest `gameNotice`); `null`, wenn nichts zu sagen ist. */
+  GameNotice?: ComponentType<ModuleGameNoticeProps>;
   /** Tafel im Kiosk (Manifest `kiosk`); `null`, wenn nichts zu zeigen ist. */
   Kiosk?: ComponentType<ModuleKioskProps>;
 };

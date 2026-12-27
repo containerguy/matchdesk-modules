@@ -88,6 +88,11 @@ export const moduleManifestSchema = z
     /** Hinweiszeile je Event-Karte unter „Events“, gerendert von `EventNotice` aus client.mjs. */
     eventNotice: z.boolean().default(false),
     /**
+     * Hinweiszeile zu einem Spiel, gerendert von `GameNotice` aus client.mjs: in jeder Runde unter „Runden“
+     * und überall, wo ein anderes Modul `host.GameNotices` einbettet (ab dem Matchdesk-Kern nach 0.24).
+     */
+    gameNotice: z.boolean().default(false),
+    /**
      * Eigene Tafel im Kiosk (ohne Anmeldung), gerendert von `Kiosk` aus client.mjs; Daten liefert
      * `ctx.kiosk.provide`. Ältere Kerne ignorieren das Feld.
      */

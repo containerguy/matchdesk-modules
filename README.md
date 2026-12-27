@@ -117,6 +117,7 @@ Slot `EventNotice`.
 | Slot | Manifest | Wo | Export aus `client.mjs` |
 | --- | --- | --- | --- |
 | `EventNotice` | `eventNotice: true` | Hinweiszeile in jeder Event-Karte unter „Events" (auch bei beendeten Events) | `EventNotice` |
+| `GameNotice` | `gameNotice: true` | Hinweiszeile zu einem Spiel: in jeder aktiven Runde unter „Runden“ und dort, wo ein Modul `host.GameNotices` einbettet (ab Matchdesk-Kern nach 0.24) | `GameNotice` |
 | `Kiosk` | `kiosk: true` | Eigene Tafel im Kiosk unter den Runden (öffentlich, ohne Anmeldung) | `Kiosk` |
 
 `EventNotice` bekommt `{ user, mainEventId, myParticipation, permissions }` (Typ `ModuleEventNoticeProps` in
@@ -124,6 +125,12 @@ Slot `EventNotice`.
 `mainEventId` dieser Karte; ändert sich die Teilnahme des Benutzers an einem Event, rendert nur der
 betroffene Slot neu, ohne dass die Seite neu lädt. Stürzt die Komponente ab, bleibt die Karte unverändert
 stehen: der Fehler geht nur in die Konsole, es erscheint kein roter Fehlerblock (anders als bei `Page`).
+
+`GameNotice` bekommt `{ user, gameTitle, mainEventId, gameEventId, joinedCount, permissions }` (Typ
+`ModuleGameNoticeProps`). `gameEventId` und `joinedCount` sind `null`, wenn der Slot nicht in einer Runde steht.
+Ein Modul bettet die Hinweise der anderen Module über `host.GameNotices` ein, z. B. `polls` bei jeder
+Spiel-Option: `{host.GameNotices ? <host.GameNotices gameTitle="Valheim" mainEventId={id} /> : null}`. Ältere
+Kerne haben `host.GameNotices` nicht, also vorher prüfen. Das Modul `presence` zeigt dort „Wer hat das Spiel?“.
 
 ### Kiosk-Tafel
 

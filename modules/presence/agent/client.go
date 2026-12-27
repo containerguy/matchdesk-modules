@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -9,13 +11,14 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
 )
 
 // Everything the agent says to Matchdesk. Only these endpoints exist for the agent key:
-// POST/DELETE /game, GET /agent/version, GET /agent/download, plus the key-less POST
+// POST/DELETE /game, PUT /agent/installed, GET /agent/version, GET /agent/download, plus the key-less POST
 // /agent/pair that trades the one-time code from the browser for the key.
 
 const apiBase = "/api/m/presence"
@@ -50,6 +53,61 @@ func post(server, token string, r Report) error {
 	body, _ := json.Marshal(payload)
 	_, err := send(server, token, http.MethodPost, "/game", body)
 	return err
+}
+
+// maxInstalled matches the server limit; more is cut off.
+const maxInstalled = 3000
+
+// errNotSupported: the server's module is older and has no /agent/installed yet.
+var errNotSupported = errors.New("not supported by server")
+
+// errNotStored: the server took the list but did not keep it (matching is off in the profile).
+var errNotStored = errors.New("not stored by server")
+
+// postInstalled sends the installed games for "who has the game?": title, launcher and
+// app ID only, never install folders.
+func postInstalled(server, token string, games []InstalledGame) error {
+	type game struct {
+		Title    string `json:"title"`
+		Launcher string `json:"launcher"`
+		AppID    string `json:"appId,omitempty"`
+	}
+	list := make([]game, 0, len(games))
+	for _, g := range games {
+		if len(list) >= maxInstalled {
+			break
+		}
+		if strings.TrimSpace(g.Title) == "" {
+			continue
+		}
+		list = append(list, game{Title: g.Title, Launcher: g.Launcher, AppID: g.AppID})
+	}
+	body, _ := json.Marshal(map[string]any{"installed": list})
+	out, err := send(server, token, http.MethodPut, "/agent/installed", body)
+	if err != nil && err.Error() == "HTTP 404" {
+		return errNotSupported
+	}
+	if err != nil {
+		return err
+	}
+	var answer struct {
+		Stored *bool `json:"stored"`
+	}
+	if json.Unmarshal(out, &answer) == nil && answer.Stored != nil && !*answer.Stored {
+		return errNotStored
+	}
+	return nil
+}
+
+// installedFingerprint changes whenever the list of installed games changes.
+func installedFingerprint(games []InstalledGame) string {
+	keys := make([]string, 0, len(games))
+	for _, g := range games {
+		keys = append(keys, g.Launcher+"\x00"+g.AppID+"\x00"+g.Title)
+	}
+	sort.Strings(keys)
+	sum := sha256.Sum256([]byte(strings.Join(keys, "\x01")))
+	return hex.EncodeToString(sum[:])
 }
 
 // clearPresence removes this user's entry right away (agent stops or pauses).
