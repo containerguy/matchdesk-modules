@@ -117,12 +117,23 @@ Slot `EventNotice`.
 | Slot | Manifest | Wo | Export aus `client.mjs` |
 | --- | --- | --- | --- |
 | `EventNotice` | `eventNotice: true` | Hinweiszeile in jeder Event-Karte unter „Events" (auch bei beendeten Events) | `EventNotice` |
+| `Kiosk` | `kiosk: true` | Eigene Tafel im Kiosk unter den Runden (öffentlich, ohne Anmeldung) | `Kiosk` |
 
 `EventNotice` bekommt `{ user, mainEventId, myParticipation, permissions }` (Typ `ModuleEventNoticeProps` in
 `packages/module-sdk/src/index.ts`). Der Kern rendert den Slot für jede sichtbare Karte neu mit der
 `mainEventId` dieser Karte; ändert sich die Teilnahme des Benutzers an einem Event, rendert nur der
 betroffene Slot neu, ohne dass die Seite neu lädt. Stürzt die Komponente ab, bleibt die Karte unverändert
 stehen: der Fehler geht nur in die Konsole, es erscheint kein roter Fehlerblock (anders als bei `Page`).
+
+### Kiosk-Tafel
+
+Der Kiosk läuft ohne Anmeldung, `host.api` hat dort keine Sitzung. Deshalb liefert der Server die Daten:
+`ctx.kiosk.provide((scope) => daten)`. Der Kern ruft die Funktion bei jeder Kiosk-Abfrage (alle 30 Sekunden)
+mit `{ mainEventIds, includeUnassigned, locale }` auf: nur Events, die der Kiosk zeigen darf (das gewählte
+Event oder alle laufenden öffentlichen). Das Ergebnis (JSON, höchstens 256 KB, Antwort binnen 2 Sekunden,
+`null` = nichts zeigen) bekommt `Kiosk` als `data`, dazu `mainEvent`. Nur Daten der übergebenen Events und
+nichts Vertrauliches liefern, keine Konto-IDs. Kerne bis 0.24.0 haben `ctx.kiosk` nicht: `ctx.kiosk?.provide(…)`.
+In Tests: `await mod.kiosk({ mainEventIds: ["lan"] })`.
 
 ### Menüpunkte unter „Spiele“
 

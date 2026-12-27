@@ -70,3 +70,26 @@ describe("createTestModule: roher Body", () => {
     await module.stop();
   });
 });
+
+describe("createTestModule: Kiosk-Tafel", () => {
+  const tournamentsDir = path.resolve(import.meta.dirname, "../../../modules/tournaments");
+
+  it("ruft die Kiosk-Tafel wie der Kern ab und prüft die Größe", async () => {
+    const module = await createTestModule({
+      moduleDir: tournamentsDir,
+      register: (ctx) => {
+        ctx.kiosk?.provide((scope) => (scope.mainEventIds.includes("gross") ? { text: "x".repeat(300 * 1024) } : { scope }));
+      }
+    });
+    expect(await module.kiosk({ mainEventIds: ["lan"] })).toEqual({ scope: { mainEventIds: ["lan"], includeUnassigned: true, locale: "de" } });
+    await expect(module.kiosk({ mainEventIds: ["gross"] })).rejects.toThrow(/256 KB/);
+    await module.stop();
+    expect(await module.kiosk()).toBeUndefined();
+  });
+
+  it("verlangt kiosk im Manifest", async () => {
+    await expect(
+      createTestModule({ moduleDir: halloDir, register: (ctx) => ctx.kiosk?.provide(() => null) })
+    ).rejects.toThrow(/kiosk/);
+  });
+});
