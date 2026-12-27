@@ -5,8 +5,8 @@
     "en": "Now playing"
   },
   "description": {
-    "de": "Zeigt, wer gerade was spielt (Windows-Agent), und sammelt Spielkonten wie Steam, EA oder Battle.net im Profil.",
-    "en": "Shows who is playing what right now (Windows agent) and collects game accounts like Steam, EA or Battle.net."
+    "de": "Wer spielt gerade was (Windows-Agent), Spielkonten wie Steam oder EA und wer bei einer Runde das Spiel besitzt.",
+    "en": "Who is playing what (Windows agent), game accounts like Steam or EA, and who owns the game of a round."
   },
   "author": "Matchdesk",
   "homepage": "https://github.com/containerguy/matchdesk-modules/tree/main/modules/presence",
@@ -30,9 +30,18 @@
     "order": 10
   },
   "startNotice": true,
+  "gameNotice": true,
   "tables": [
     "presence_agent_keys",
     "presence_game_accounts",
-    "presence_game_account_prefs"
+    "presence_game_account_prefs",
+    "presence_library_status",
+    "presence_library_games"
+  ],
+  "secrets": [
+    "STEAM_WEB_API_KEY"
+  ],
+  "network": [
+    "api.steampowered.com"
   ]
 }

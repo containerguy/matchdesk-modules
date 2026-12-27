@@ -15,6 +15,9 @@ type Config struct {
 	Paused bool   `json:"paused,omitempty"`
 	// NoSteamAccount: do not send the signed-in Steam account (set by hand in agent.json).
 	NoSteamAccount bool `json:"noSteamAccount,omitempty"`
+	// NoLibrary: do not send the list of installed games (set by hand in agent.json). Turning
+	// matching off in the profile on the website does the same for all PCs.
+	NoLibrary bool `json:"noLibrary,omitempty"`
 	// KeyProtected is the DPAPI-encrypted agent key (base64 in the file).
 	KeyProtected []byte `json:"key,omitempty"`
 

@@ -82,6 +82,11 @@ export const moduleManifestSchema = z
     startNotice: z.boolean().default(false),
     /** Hinweiszeile je Event-Karte unter „Events“, gerendert von `EventNotice` aus client.mjs. */
     eventNotice: z.boolean().default(false),
+    /**
+     * Hinweiszeile zu einem Spiel, gerendert von `GameNotice` aus client.mjs: in jeder Runde unter „Runden“
+     * und überall, wo ein anderes Modul `host.GameNotices` einbettet (ab dem Matchdesk-Kern nach 0.24).
+     */
+    gameNotice: z.boolean().default(false),
     /** Alle Tabellen des Moduls in FK-Reihenfolge (für Backup, Export und Deinstallation). */
     tables: z.array(z.string().regex(/^[a-z][a-z0-9_]*$/)).default([]),
     /** Namen von Umgebungsvariablen (ohne MATCHDESK_-Präfix), die das Modul lesen darf. */

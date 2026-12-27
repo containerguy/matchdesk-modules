@@ -58,3 +58,50 @@ func TestPostIncludesSteamAccount(t *testing.T) {
 		t.Fatalf("body:\n got %s\nwant %s", raw, want)
 	}
 }
+
+func TestPostInstalledSendsNoFolders(t *testing.T) {
+	var gotPath, gotMethod string
+	var raw []byte
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotPath, gotMethod = r.URL.Path, r.Method
+		raw, _ = io.ReadAll(r.Body)
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer srv.Close()
+	games := []InstalledGame{
+		{Title: "Counter-Strike 2", Launcher: "steam", AppID: "730", Dir: `C:\Steam\steamapps\common\Counter-Strike Global Offensive`},
+		{Title: " ", Launcher: "gog"},
+		{Title: "Battlefield 2042", Launcher: "ea", Dir: `D:\EA\BF2042`},
+	}
+	if err := postInstalled(srv.URL, "k", games); err != nil {
+		t.Fatal(err)
+	}
+	if gotPath != "/api/m/presence/agent/installed" || gotMethod != http.MethodPut {
+		t.Fatalf("request: %s %s", gotMethod, gotPath)
+	}
+	want := `{"installed":[{"title":"Counter-Strike 2","launcher":"steam","appId":"730"},{"title":"Battlefield 2042","launcher":"ea"}]}`
+	if string(raw) != want {
+		t.Fatalf("body:\n got %s\nwant %s", raw, want)
+	}
+}
+
+func TestPostInstalledOlderServer(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	defer srv.Close()
+	if err := postInstalled(srv.URL, "k", nil); err != errNotSupported {
+		t.Fatalf("want errNotSupported, got %v", err)
+	}
+}
+
+func TestInstalledFingerprintIgnoresOrder(t *testing.T) {
+	a := []InstalledGame{{Title: "A", Launcher: "steam", AppID: "1"}, {Title: "B", Launcher: "ea"}}
+	b := []InstalledGame{{Title: "B", Launcher: "ea"}, {Title: "A", Launcher: "steam", AppID: "1", Dir: "x"}}
+	if installedFingerprint(a) != installedFingerprint(b) {
+		t.Fatal("same games, different order: fingerprint must match")
+	}
+	if installedFingerprint(a) == installedFingerprint(a[:1]) {
+		t.Fatal("fingerprint must change when a game is removed")
+	}
+}

@@ -11,6 +11,10 @@ import (
 const (
 	reportInterval = 30 * time.Second
 	versionEvery   = 6 * time.Hour
+	// Installed games: sent when the list changes, otherwise at most every 6 hours; an older
+	// server without the endpoint is asked again only once a day.
+	installedEvery      = 6 * time.Hour
+	installedRetryAfter = 24 * time.Hour
 )
 
 // Report is one detection run. Only Playing (title, launcher, app ID) and Steam are sent.
@@ -20,6 +24,8 @@ type Report struct {
 	Playing  []Detection   `json:"playing"`
 	Launcher []string      `json:"launchersFound"`
 	Steam    *SteamAccount `json:"steamAccount,omitempty"`
+	// Installed is only used for PUT /agent/installed, never sent with the presence report.
+	Installed []InstalledGame `json:"-"`
 }
 
 // Status is what the tray shows.
@@ -44,6 +50,10 @@ type Agent struct {
 	cfg         Config
 	status      Status
 	lastVersion time.Time
+	// last successful PUT /agent/installed (fingerprint and time) and when the server said 404
+	installedSent   string
+	installedAt     time.Time
+	installedNotSup time.Time
 
 	wake chan struct{}
 	stop chan struct{}
@@ -69,6 +79,7 @@ func (a *Agent) load() {
 	a.cfg = cfg
 	a.status = Status{}
 	a.lastVersion = time.Time{}
+	a.installedSent, a.installedAt, a.installedNotSup = "", time.Time{}, time.Time{}
 	a.mu.Unlock()
 }
 
@@ -195,7 +206,25 @@ func (a *Agent) tick() {
 	if checkVersion {
 		a.lastVersion = time.Now()
 	}
+	fingerprint := installedFingerprint(r.Installed)
+	sendInstalled := err == nil && !cfg.NoLibrary && r.Installed != nil &&
+		time.Since(a.installedNotSup) >= installedRetryAfter &&
+		(fingerprint != a.installedSent || time.Since(a.installedAt) >= installedEvery)
 	a.mu.Unlock()
+
+	if sendInstalled {
+		ierr := postInstalled(cfg.Server, cfg.Key(), r.Installed)
+		a.mu.Lock()
+		switch {
+		case ierr == nil:
+			a.installedSent, a.installedAt = fingerprint, time.Now()
+		case errors.Is(ierr, errNotSupported):
+			a.installedNotSup = time.Now()
+		default:
+			log.Printf("installed: %v", ierr)
+		}
+		a.mu.Unlock()
+	}
 
 	if checkVersion {
 		if latest, err := LatestVersion(cfg.Server, cfg.Key()); err == nil {
@@ -224,7 +253,7 @@ func DetectOnce(known []KnownExe, withAccount bool) Report {
 		log.Printf("process list: %v", err)
 	}
 	host, _ := os.Hostname()
-	r := Report{Host: host, Time: time.Now().UTC(), Playing: Detect(procs, installed, known, appID, steamNames), Launcher: launchers}
+	r := Report{Host: host, Time: time.Now().UTC(), Playing: Detect(procs, installed, known, appID, steamNames), Launcher: launchers, Installed: installed}
 	if withAccount {
 		r.Steam = CurrentSteamAccount()
 	}

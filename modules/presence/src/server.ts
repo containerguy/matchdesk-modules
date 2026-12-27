@@ -13,7 +13,22 @@ import {
   reportSteamAccount,
   updateGameAccounts
 } from "./server/accounts";
+import {
+  clearSteamLibrary,
+  dueSteamUsers,
+  fetchSteamOwnedGames,
+  getMyLibrary,
+  installedReportSchema,
+  isOptedOut,
+  queryOwnership,
+  setOptOut,
+  storeInstalled,
+  storeSteamResult,
+  type OwnershipQuery
+} from "./server/library";
 import { createPresenceStore, presenceReportSchema } from "./server/presence-store";
+import type { PresenceSettings } from "./settings";
+import { z } from "zod";
 
 /**
  * „Spielt gerade“ (bis Matchdesk 0.16 im Kern unter /api/presence).
@@ -31,9 +46,14 @@ import { createPresenceStore, presenceReportSchema } from "./server/presence-sto
  * - PUT    /accounts/me           eigene Spielkonten pflegen
  * - POST   /accounts/me/steam/accept|dismiss   Steam-Vorschlag des Agenten
  * - POST   /accounts/me/prompt-dismiss          „Nicht mehr fragen“
+ * - PUT    /agent/installed       installierte Spiele vom Agenten („Wer hat das Spiel?“)
+ * - GET    /library/me            Stand der eigenen Bibliothek (Steam, Agent, Abgleich aus?)
+ * - PUT    /library/me            `{ optedOut }`: Abgleich aus- oder einschalten
+ * - POST   /library/me/refresh    Steam-Bibliothek jetzt neu lesen (höchstens alle 2 Minuten)
+ * - POST   /ownership             wer besitzt diese Spiele (`{ items: [{ title, mainEventId?, gameEventId? }] }`)
  *
  * Der Agent meldet sich mit seinem Schlüssel (`Bearer md_ga_…`). Der Schlüssel taugt nur für
- * `/game`, `/agent/version` und `/agent/download`; Sitzung + CSRF oder ein API-Token mit
+ * `/game`, `/agent/installed`, `/agent/version` und `/agent/download`; Sitzung + CSRF oder ein API-Token mit
  * Vollzugriff gehen dort ebenfalls. Den Schlüssel bekommt der Agent nur über den Einmalcode,
  * er erscheint nie im Browser.
  */
@@ -49,7 +69,31 @@ const PAIR_CODE_TTL_MS = 5 * 60_000;
 const PAIR_FAILURES_PER_MINUTE = 20;
 export const AGENT_INSTALLER_NAME = "Mitspielzentrale-Agent-Setup.exe";
 
-export type PresenceOptions = { agentPath?: string; ttlMs?: number; now?: () => number };
+/** Steam-Bibliotheken: alle 5 Minuten höchstens so viele Konten lesen (Steam-Limit schonen). */
+const STEAM_SYNC_INTERVAL_MS = 5 * 60_000;
+const STEAM_SYNC_BATCH = 4;
+const MANUAL_REFRESH_MS = 2 * 60_000;
+const MAX_OWNERSHIP_ITEMS = 60;
+
+const ownershipRequestSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        title: z.string().trim().min(1).max(160),
+        mainEventId: z.string().max(100).nullable().optional(),
+        gameEventId: z.string().max(100).nullable().optional()
+      })
+    )
+    .max(MAX_OWNERSHIP_ITEMS)
+});
+
+export type PresenceOptions = {
+  agentPath?: string;
+  ttlMs?: number;
+  now?: () => number;
+  /** Für Tests: Ersatz für den Steam-Abruf (Standard: ctx.http.fetch). */
+  fetch?: typeof fetch;
+};
 
 export function normalizePairCode(code: string) {
   return code.toUpperCase().replace(/[^0-9A-Z]/g, "");
@@ -93,6 +137,67 @@ export function register(ctx: ModuleContext, options: PresenceOptions = {}) {
     for (const [hash, entry] of pairCodes) if (entry.expiresAt <= now()) pairCodes.delete(hash);
   });
   ctx.onStop(() => store.clearAll());
+
+  // ---------- „Wer hat das Spiel?“: Steam-Bibliotheken ----------
+
+  const settings = () => ctx.settings.get() as Partial<PresenceSettings>;
+  const steamKey = () => ctx.env("STEAM_WEB_API_KEY")?.trim() || "";
+  const steamFetch: typeof fetch = options.fetch ?? ((...args) => ctx.http.fetch(...args));
+  const syncing = new Map<string, Promise<void>>();
+  const lastManualRefresh = new Map<string, number>();
+  let stopped = false;
+  ctx.onStop(() => {
+    stopped = true;
+  });
+
+  function syncSteam(userId: string, steamId: string): Promise<void> {
+    const running = syncing.get(userId);
+    if (running) return running;
+    const key = steamKey();
+    if (!key || isOptedOut(db, userId)) return Promise.resolve();
+    const task = fetchSteamOwnedGames(steamFetch, key, steamId)
+      .then((result) => {
+        if (stopped) return;
+        // Konto inzwischen gewechselt oder entfernt? Dann nichts speichern, der nächste Lauf holt es.
+        const current = db
+          .prepare("SELECT account_id AS steamId FROM presence_game_accounts WHERE user_id = ? AND platform = 'steam'")
+          .get(userId) as { steamId: string } | undefined;
+        if (current?.steamId !== steamId) return;
+        storeSteamResult(db, userId, steamId, result);
+        if (result.status === "error") ctx.log.warn(`Steam-Bibliothek nicht gelesen (${result.error})`);
+      })
+      .catch((error: unknown) => {
+        ctx.log.warn("Steam-Bibliothek: Fehler beim Speichern", error instanceof Error ? error.message : String(error));
+      })
+      .finally(() => syncing.delete(userId));
+    syncing.set(userId, task);
+    return task;
+  }
+
+  async function syncDue() {
+    if (!steamKey()) return;
+    for (const { userId, steamId } of dueSteamUsers(db, now(), STEAM_SYNC_BATCH)) {
+      if (stopped) return;
+      await syncSteam(userId, steamId);
+    }
+  }
+
+  /** Nach jeder Änderung am Steam-Konto: Bibliothek gleich lesen bzw. löschen. */
+  function steamAccountChanged(userId: string) {
+    const row = db
+      .prepare("SELECT account_id AS steamId FROM presence_game_accounts WHERE user_id = ? AND platform = 'steam'")
+      .get(userId) as { steamId: string } | undefined;
+    if (!row) {
+      clearSteamLibrary(db, userId);
+      return;
+    }
+    const status = db.prepare("SELECT steam_account_id AS fetchedFor FROM presence_library_status WHERE user_id = ?").get(userId) as
+      | { fetchedFor: string | null }
+      | undefined;
+    if (status?.fetchedFor !== row.steamId) void syncSteam(userId, row.steamId);
+  }
+
+  ctx.schedule(STEAM_SYNC_INTERVAL_MS, () => syncDue());
 
   function issueAgentKey(userId: string) {
     const key = `${AGENT_KEY_PREFIX}${randomBytes(24).toString("base64url")}`;
@@ -207,6 +312,7 @@ export function register(ctx: ModuleContext, options: PresenceOptions = {}) {
     store.report(userId, parsed.data.playing);
     if (parsed.data.steamAccount) {
       reportSteamAccount(db, userId, parsed.data.steamAccount);
+      steamAccountChanged(userId);
     }
     response.status(204).end();
   });
@@ -247,6 +353,7 @@ export function register(ctx: ModuleContext, options: PresenceOptions = {}) {
       return;
     }
     updateGameAccounts(db, userId, parsed.data);
+    if (parsed.data.steam !== undefined) steamAccountChanged(userId);
     response.json(getGameAccounts(db, userId));
   });
 
@@ -257,6 +364,7 @@ export function register(ctx: ModuleContext, options: PresenceOptions = {}) {
       response.status(404).json({ error: "kein_vorschlag" });
       return;
     }
+    steamAccountChanged(userId);
     response.json(getGameAccounts(db, userId));
   });
 
@@ -272,6 +380,152 @@ export function register(ctx: ModuleContext, options: PresenceOptions = {}) {
     if (!userId) return;
     dismissGameAccountPrompt(db, userId);
     response.status(204).end();
+  });
+
+  // ---------- „Wer hat das Spiel?“ ----------
+
+  /** Installierte Spiele vom Agenten. Abgleich ausgeschaltet: angenommen, aber verworfen. */
+  router.put("/agent/installed", (request, response) => {
+    const userId = guardReport(request, response);
+    if (!userId) return;
+    const parsed = installedReportSchema.safeParse(request.body);
+    if (!parsed.success) {
+      response.status(400).json({ error: "ungueltige_meldung" });
+      return;
+    }
+    storeInstalled(db, userId, parsed.data.installed);
+    response.status(204).end();
+  });
+
+  router.get("/library/me", (request, response) => {
+    const user = guard(request, response);
+    if (!user) return;
+    response.json(getMyLibrary(db, user.id, Boolean(steamKey())));
+  });
+
+  router.put("/library/me", (request, response) => {
+    const userId = guardWrite(request, response);
+    if (!userId) return;
+    const parsed = z.object({ optedOut: z.boolean() }).safeParse(request.body);
+    if (!parsed.success) {
+      response.status(400).json({ error: "ungueltige_eingabe" });
+      return;
+    }
+    setOptOut(db, userId, parsed.data.optedOut);
+    if (!parsed.data.optedOut) steamAccountChanged(userId);
+    response.json(getMyLibrary(db, userId, Boolean(steamKey())));
+  });
+
+  router.post("/library/me/refresh", async (request, response) => {
+    const userId = guardWrite(request, response);
+    if (!userId) return;
+    if (!steamKey()) {
+      response.status(409).json({ error: "steam_api_fehlt" });
+      return;
+    }
+    if (isOptedOut(db, userId)) {
+      response.status(409).json({ error: "abgleich_aus" });
+      return;
+    }
+    const steam = db
+      .prepare("SELECT account_id AS steamId FROM presence_game_accounts WHERE user_id = ? AND platform = 'steam'")
+      .get(userId) as { steamId: string } | undefined;
+    if (!steam) {
+      response.status(409).json({ error: "kein_steam_konto" });
+      return;
+    }
+    const last = lastManualRefresh.get(userId) ?? 0;
+    if (now() - last < MANUAL_REFRESH_MS) {
+      response.status(429).json({ error: "zu_viele_versuche" });
+      return;
+    }
+    lastManualRefresh.set(userId, now());
+    await syncSteam(userId, steam.steamId);
+    response.json(getMyLibrary(db, userId, true));
+  });
+
+  /** Kreis einer Abfrage: „dabei“ in der Runde, sonst im Event, sonst alle. Unsichtbares: null. */
+  function circleFor(
+    user: NonNullable<ReturnType<typeof ctx.currentUser>>,
+    item: { mainEventId?: string | null; gameEventId?: string | null }
+  ): { scope: "round" | "event" | "all"; userIds: string[] | null } | null {
+    let mainEventId = item.mainEventId ?? null;
+    if (item.gameEventId) {
+      const round = db.prepare("SELECT * FROM game_events WHERE id = ?").get(item.gameEventId) as
+        | { main_event_id: string | null; deleted_at?: string | null }
+        | undefined;
+      if (!round || round.deleted_at) return null;
+      mainEventId = round.main_event_id ?? null;
+      if (mainEventId && !ctx.events.canSee(user, mainEventId)) return null;
+      const joined = (
+        db.prepare(
+          `SELECT p.user_id AS userId FROM participations p JOIN users u ON u.id = p.user_id AND u.deleted_at IS NULL
+           WHERE p.event_id = ? AND p.status = 'joined'`
+        ).all(item.gameEventId) as Array<{
+          userId: string;
+        }>
+      ).map((row) => row.userId);
+      if (joined.length > 0) return { scope: "round", userIds: joined };
+    }
+    if (mainEventId) {
+      if (!ctx.events.canSee(user, mainEventId)) return null;
+      const joined = (
+        db
+          .prepare(
+            `SELECT p.user_id AS userId FROM main_event_participants p JOIN users u ON u.id = p.user_id AND u.deleted_at IS NULL
+             WHERE p.main_event_id = ? AND p.status = 'joined'`
+          )
+          .all(mainEventId) as Array<{ userId: string }>
+      ).map((row) => row.userId);
+      if (joined.length > 0) return { scope: "event", userIds: joined };
+    }
+    return { scope: "all", userIds: null };
+  }
+
+  router.post("/ownership", (request, response) => {
+    const user = guard(request, response);
+    if (!user) return;
+    const parsed = ownershipRequestSchema.safeParse(request.body);
+    if (!parsed.success) {
+      response.status(400).json({ error: "ungueltige_eingabe" });
+      return;
+    }
+    const showNames = settings().showOwnerNames !== false;
+    const circles = parsed.data.items.map((item) => circleFor(user, item));
+    const queries: OwnershipQuery[] = parsed.data.items.map((item, index) => ({
+      title: item.title,
+      userIds: circles[index]?.userIds ?? null
+    }));
+    const results = queryOwnership(db, queries, settings().steamAliases);
+    response.json({
+      showNames,
+      items: results.map((result, index) => {
+        const circle = circles[index];
+        if (!circle) {
+          return { title: result.title, scope: null, steamAppId: null, ownerCount: 0, installedCount: 0, missingCount: 0, unknownCount: 0 };
+        }
+        return {
+          title: result.title,
+          scope: circle.scope,
+          steamAppId: result.steamAppId,
+          ownerCount: result.owners.length,
+          installedCount: result.owners.filter((owner) => owner.installed).length,
+          missingCount: result.missing.length,
+          unknownCount: result.unknownCount,
+          ...(showNames
+            ? {
+                owners: result.owners.map((owner) => ({
+                  name: owner.name,
+                  installed: owner.installed,
+                  owned: owner.owned,
+                  me: owner.userId === user.id
+                })),
+                missing: result.missing.map((entry) => ({ name: entry.name, me: entry.userId === user.id }))
+              }
+            : {})
+        };
+      })
+    });
   });
 
   router.post("/agent/pair-code", (request, response) => {
