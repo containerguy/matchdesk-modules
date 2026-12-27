@@ -223,8 +223,9 @@ test("Sitzplan anlegen, per Eingangs-QR einchecken und Platz wählen", async ({ 
   await shot(page, "desktop-orga-checkin");
   await phone.close();
 
-  // Gast ohne Anmeldung scannt den Code: nach dem Login landet er wieder beim Check-in
-  // (braucht einen Kern mit Rücksprung nach der Anmeldung).
+  // Gast ohne Anmeldung scannt den Code: nach dem Login landet er wieder beim Check-in.
+  // Das kann erst ein Kern mit Rücksprung nach der Anmeldung (Matchdesk#96); ältere Kerne prüfen wir hier nicht.
+  if (!fs.existsSync(path.join(MATCHDESK_DIR, "src/client/navigation/return-after-login.ts"))) return;
   const guestContext = await browser.newContext({ ...devices["Pixel 7"], locale: "de-DE" });
   const guest = await guestContext.newPage();
   await guest.goto(`${baseUrl}/#mitmachen/seats/checkin/${token}`);
