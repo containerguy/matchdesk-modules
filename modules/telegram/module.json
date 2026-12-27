@@ -35,7 +35,8 @@
       "de": "Telegram",
       "en": "Telegram"
     },
-    "order": 70
+    "order": 70,
+    "permission": "telegram.receive"
   },
   "adminPage": true,
   "tables": [

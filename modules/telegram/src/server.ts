@@ -104,7 +104,7 @@ export function setup(ctx: ModuleContext) {
     await reply(
       chatId,
       english
-        ? "Hi! To get event updates here, open Telegram in Matchdesk and click “Link Telegram”."
+        ? "Hi! To get event updates here, open your Matchdesk profile and click “Link Telegram”."
         : "Hallo! Für Event-Infos hier öffne in Matchdesk dein Profil und klicke auf „Telegram verknüpfen“."
     );
   }
