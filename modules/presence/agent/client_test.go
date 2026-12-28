@@ -187,6 +187,49 @@ func TestPairAndReport(t *testing.T) {
 	}
 }
 
+// Reconnecting while the agent already runs: the link starts a second instance that writes
+// agent.json. The running agent must pick it up on its next round even without the reload
+// signal (that signal got lost on Windows up to presence 1.3.0).
+func TestRunningAgentPicksUpNewConnection(t *testing.T) {
+	fake := &fakeServer{version: "1.0.0"}
+	srv := httptest.NewServer(fake.handler(t))
+	defer srv.Close()
+	dir := t.TempDir()
+
+	statuses := make(chan Status, 16)
+	a := NewAgent(dir, func(s Status) {
+		select {
+		case statuses <- s:
+		default:
+		}
+	})
+	go a.Run()
+	defer a.Stop()
+	waitStatus(t, statuses, func(s Status) bool { return !s.Connected })
+
+	// The second instance (a different process in reality) connects.
+	if err := connect(dir, PairRequest{Server: srv.URL, Code: "K7MX2QPD"}); err != nil {
+		t.Fatal(err)
+	}
+	a.poke() // next 30-second round, no Reload call
+	s := waitStatus(t, statuses, func(s Status) bool { return s.Connected && !s.Rejected && s.LastError == "" })
+	if s.User != "René" || s.Server != srv.URL {
+		t.Fatalf("status: %+v", s)
+	}
+
+	// Pausing writes agent.json from this process: that must not count as a change from outside.
+	a.mu.Lock()
+	before := a.cfgStamp
+	a.mu.Unlock()
+	a.SetPaused(true)
+	a.mu.Lock()
+	after := a.cfgStamp
+	a.mu.Unlock()
+	if after == before || after != configStamp(dir) {
+		t.Fatalf("stamp not updated after own save: %q -> %q (file %q)", before, after, configStamp(dir))
+	}
+}
+
 func waitStatus(t *testing.T, ch <-chan Status, ok func(Status) bool) Status {
 	t.Helper()
 	deadline := time.After(5 * time.Second)

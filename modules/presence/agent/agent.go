@@ -51,6 +51,7 @@ type Agent struct {
 
 	mu          sync.Mutex
 	cfg         Config
+	cfgStamp    string // agent.json as last read or written by this process (see configStamp)
 	status      Status
 	lastVersion time.Time
 	// last successful PUT /agent/installed (fingerprint and time) and when the server said 404
@@ -76,12 +77,14 @@ func (a *Agent) Reload() {
 }
 
 func (a *Agent) load() {
+	stamp := configStamp(a.dir)
 	cfg, err := LoadConfig(a.dir)
 	if err != nil {
 		log.Printf("config: %v", err)
 	}
 	a.mu.Lock()
 	a.cfg = cfg
+	a.cfgStamp = stamp
 	a.status = Status{}
 	a.lastVersion = time.Time{}
 	a.installedSent, a.installedAt, a.installedNotSup = "", time.Time{}, time.Time{}
@@ -122,10 +125,11 @@ func (a *Agent) SetPaused(paused bool) {
 	a.mu.Lock()
 	a.cfg.Paused = paused
 	cfg := a.cfg
-	a.mu.Unlock()
 	if err := SaveConfig(a.dir, cfg); err != nil {
 		log.Printf("config: %v", err)
 	}
+	a.cfgStamp = configStamp(a.dir)
+	a.mu.Unlock()
 	if paused && cfg.Connected() {
 		_ = clearPresence(cfg.Server, cfg.Key())
 	}
@@ -143,9 +147,12 @@ func (a *Agent) Disconnect() {
 	if cfg.Connected() {
 		_ = clearPresence(cfg.Server, cfg.Key())
 	}
+	a.mu.Lock()
 	if err := os.Remove(configFile(a.dir)); err != nil && !errors.Is(err, os.ErrNotExist) {
 		log.Printf("config: %v", err)
 	}
+	a.cfgStamp = configStamp(a.dir)
+	a.mu.Unlock()
 	a.changed()
 }
 
@@ -185,7 +192,20 @@ func (a *Agent) Stop() {
 	}
 }
 
+// reloadIfChanged reads agent.json again when another process (the instance started by the
+// "Agent verbinden" link) wrote it. This also works if the reload signal got lost.
+func (a *Agent) reloadIfChanged() {
+	a.mu.Lock()
+	changed := configStamp(a.dir) != a.cfgStamp
+	a.mu.Unlock()
+	if changed {
+		log.Printf("config: agent.json geändert, neu geladen")
+		a.load()
+	}
+}
+
 func (a *Agent) tick() {
+	a.reloadIfChanged()
 	cfg := a.Config()
 	if !cfg.Connected() || cfg.Paused {
 		a.mu.Lock()
