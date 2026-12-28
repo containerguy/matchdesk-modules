@@ -4,6 +4,7 @@ package main
 
 import (
 	"errors"
+	"log"
 	"os"
 	"path/filepath"
 	"unsafe"
@@ -87,18 +88,29 @@ func acquireInstance() bool {
 	return h != 0 // the handle stays open until the process ends
 }
 
+// reloadEvent opens the named event, creating it if needed. CreateEvent in x/sys/windows
+// reports ERROR_ALREADY_EXISTS as an error although the handle is valid; that is the normal
+// case for the second instance, so it must not count as a failure (otherwise the running
+// agent never hears about a new connection and keeps showing "nicht verbunden").
 func reloadEvent() (windows.Handle, error) {
 	name, _ := windows.UTF16PtrFromString(reloadEventName)
-	return windows.CreateEvent(nil, 0, 0, name)
+	h, err := windows.CreateEvent(nil, 0, 0, name)
+	if h != 0 && errors.Is(err, windows.ERROR_ALREADY_EXISTS) {
+		err = nil
+	}
+	return h, err
 }
 
 // signalRunningInstance tells the running agent to read its config again.
 func signalRunningInstance() {
 	h, err := reloadEvent()
 	if err != nil {
+		log.Printf("reload signal: %v", err)
 		return
 	}
-	_ = windows.SetEvent(h)
+	if err := windows.SetEvent(h); err != nil {
+		log.Printf("reload signal: %v", err)
+	}
 	_ = windows.CloseHandle(h)
 }
 
@@ -106,6 +118,7 @@ func signalRunningInstance() {
 func onReload(f func()) {
 	h, err := reloadEvent()
 	if err != nil {
+		log.Printf("reload event: %v", err)
 		return
 	}
 	go func() {

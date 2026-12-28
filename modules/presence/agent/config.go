@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 )
@@ -41,6 +42,16 @@ func (c *Config) SetKey(key string) error {
 }
 
 func configFile(dir string) string { return filepath.Join(dir, "agent.json") }
+
+// configStamp identifies the current agent.json (size and modification time, "" if missing),
+// so the running agent notices when another instance wrote a new connection.
+func configStamp(dir string) string {
+	fi, err := os.Stat(configFile(dir))
+	if err != nil {
+		return ""
+	}
+	return fmt.Sprintf("%d/%d", fi.Size(), fi.ModTime().UnixNano())
+}
 
 // LoadConfig returns an empty config if there is none yet. A key that cannot be decrypted
 // (profile copied to another PC or user) counts as not connected.
