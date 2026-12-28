@@ -142,6 +142,17 @@ Event oder alle laufenden öffentlichen). Das Ergebnis (JSON, höchstens 256 KB,
 nichts Vertrauliches liefern, keine Konto-IDs. Kerne bis 0.24.0 haben `ctx.kiosk` nicht: `ctx.kiosk?.provide(…)`.
 In Tests: `await mod.kiosk({ mainEventIds: ["lan"] })`.
 
+### Beitrag zur Seite „Spiele“
+
+Der Bereich „Zusammen am PC spielen“ auf der Seite „Spiele“ zeigt Spiele aus Spielkatalog, Gameservern und
+Runden. Module ergänzen ihn serverseitig mit `ctx.games?.provide((scope) => ergebnis)`. Der Kern ruft die
+Funktion bei jedem Aufruf der Seite mit `{ mainEventId, viewer: { id, role }, knownTitles, locale }` auf
+(`mainEventId` darf der Betrachter sehen, null = ohne Event; `knownTitles` zeigt der Kern schon). Ergebnis:
+`{ circleSize?, games: [{ title, steamAppId?, ownerCount, owners? }] }` oder `null` (JSON, höchstens 256 KB,
+300 Spiele, Antwort binnen 2 Sekunden; Fehlerhaftes lässt der Kern weg). Spiele, die der Kern nicht kennt,
+erscheinen nur mit `ownerCount` > 0. `owners` (Anzeigenamen) nur liefern, wenn der Betrachter sie sehen darf.
+Kerne bis 0.25.0 haben `ctx.games` nicht. In Tests: `await mod.games({ viewer: { id, role: "user" } })`.
+
 ### Menüpunkte unter „Spiele“
 
 Ein Menüeintrag im Manifest erscheint standardmäßig unter „Mitmachen“. Mit `"section": "games"` landet er

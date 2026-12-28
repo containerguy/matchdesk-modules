@@ -437,3 +437,39 @@ export function queryOwnership(db: Database.Database, queries: OwnershipQuery[],
     };
   });
 }
+
+/**
+ * Spiele, die im Kreis mindestens `minOwners` Personen laut Steam Web API besitzen (für die Seite
+ * „Spiele“), meistbesessene zuerst. `userIds` null = alle mit Bibliothek. Nur Steam-Daten zählen:
+ * Agent-Meldungen könnte jeder fälschen und so beliebige Titel auf die Seite bringen.
+ * Ergebnis: ein Anzeigetitel je normalisiertem Titel.
+ */
+export function popularTitles(
+  db: Database.Database,
+  options: { userIds: string[] | null; minOwners: number; limit: number }
+): Array<{ title: string; ownerCount: number }> {
+  if (options.minOwners < 1 || options.limit < 1) return [];
+  const withLibrary = usersWithLibrary(db);
+  const circle = options.userIds ? new Set(options.userIds) : null;
+  const ids = [...withLibrary.keys()].filter((id) => !circle || circle.has(id));
+  if (ids.length < options.minOwners) return [];
+  const rows = db
+    .prepare(
+      `SELECT title_norm AS norm, MAX(title) AS title, COUNT(DISTINCT user_id) AS owners
+       FROM presence_library_games
+       WHERE source = 'steam' AND title_norm != '' AND user_id IN (${ids.map(() => "?").join(", ")})
+       GROUP BY title_norm
+       HAVING COUNT(DISTINCT user_id) >= ?
+       ORDER BY owners DESC, title_norm ASC
+       LIMIT ?`
+    )
+    .all(...ids, options.minOwners, options.limit) as Array<{ norm: string; title: string; owners: number }>;
+  return rows.map((row) => ({ title: row.title, ownerCount: row.owners }));
+}
+
+/** Personen im Kreis, deren Besitz bekannt ist (Bibliothek vorhanden, Abgleich an). */
+export function libraryCircleSize(db: Database.Database, userIds: string[] | null): number {
+  const withLibrary = usersWithLibrary(db);
+  if (!userIds) return withLibrary.size;
+  return userIds.filter((id) => withLibrary.has(id)).length;
+}

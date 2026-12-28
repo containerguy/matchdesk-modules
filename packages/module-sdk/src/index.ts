@@ -97,6 +97,31 @@ export type ModuleKioskScope = { mainEventIds: string[]; includeUnassigned: bool
 /** Daten der Kiosk-Tafel (JSON, höchstens 256 KB, Antwort binnen 2 s); `null` = nichts zeigen. */
 export type ModuleKioskProvider = (scope: ModuleKioskScope) => unknown;
 
+/**
+ * Abfrage der Seite „Spiele“ (Bereich „Zusammen am PC spielen“). `mainEventId`: Event, für das die
+ * Seite gilt (null = ohne Event), der Betrachter darf es sehen. `knownTitles`: Spiele, die der Kern
+ * schon zeigt (Katalog, Gameserver, Runden).
+ */
+export type ModuleGamesScope = {
+  mainEventId: string | null;
+  viewer: { id: string; role: string };
+  knownTitles: string[];
+  locale: string;
+};
+
+/**
+ * Beitrag zur Seite „Spiele“ (JSON, höchstens 256 KB, Antwort binnen 2 s, höchstens 300 Spiele);
+ * `null` = nichts. Spiele, die der Kern nicht kennt, erscheinen nur mit `ownerCount` > 0.
+ * `owners` (Anzeigenamen) nur, wenn der Betrachter sie sehen darf. `circleSize`: Personen mit
+ * bekanntem Besitz im betrachteten Kreis.
+ */
+export type ModuleGamesResult = {
+  circleSize?: number;
+  games: Array<{ title: string; steamAppId?: string | null; ownerCount: number; owners?: string[] | null }>;
+} | null;
+
+export type ModuleGamesProvider = (scope: ModuleGamesScope) => ModuleGamesResult | Promise<ModuleGamesResult>;
+
 /** better-sqlite3-Verbindung des Kerns (synchron). */
 export type ModuleDatabase = BetterSqlite3.Database;
 
@@ -165,6 +190,12 @@ export type ModuleContext = {
    * 0.24.0 keinen Kiosk-Platz haben: vor Gebrauch `ctx.kiosk?.provide` prüfen.
    */
   kiosk?: { provide: (provider: ModuleKioskProvider) => void };
+  /**
+   * Beitrag zur Seite „Spiele“ (z. B. wer ein Spiel besitzt). Der Kern ruft `provider` bei jedem Aufruf
+   * der Seite mit dem Betrachter auf: nur liefern, was dieser sehen darf. Optional, weil Kerne bis
+   * einschließlich 0.25.0 die Schnittstelle nicht haben: `ctx.games?.provide(…)`.
+   */
+  games?: { provide: (provider: ModuleGamesProvider) => void };
   http: { fetch: typeof fetch };
   schedule: (intervalMs: number, task: () => unknown) => () => void;
   on: <K extends keyof CoreEventMap>(name: K, handler: (payload: CoreEventMap[K]) => unknown) => void;

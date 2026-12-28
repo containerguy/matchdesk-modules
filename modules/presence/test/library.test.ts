@@ -319,4 +319,80 @@ describe("Wer hat das Spiel?", () => {
     expect(mod!.db.prepare("SELECT COUNT(*) AS n FROM presence_library_games").get()).toEqual({ n: 0 });
     expect(mod!.db.prepare("SELECT COUNT(*) AS n FROM presence_library_status").get()).toEqual({ n: 0 });
   });
+
+  describe("Seite „Spiele“ (ctx.games.provide)", () => {
+    const viewer = (username: string) => ({ id: mod!.userId(username), role: "user" });
+
+    async function setup(settings?: Record<string, unknown>) {
+      const steam = fakeSteam({
+        [STEAM_IDS.anna]: [
+          { appid: 730, name: "Counter-Strike 2" },
+          { appid: 526870, name: "Satisfactory" },
+          { appid: 892970, name: "Valheim" }
+        ],
+        [STEAM_IDS.ben]: [
+          { appid: 730, name: "Counter-Strike 2" },
+          { appid: 526870, name: "Satisfactory" }
+        ],
+        [STEAM_IDS.carla]: [{ appid: 892970, name: "Valheim" }]
+      });
+      await start({ fetch: steam.fetchImpl, settings });
+      for (const name of ["anna", "ben", "carla"]) await linkSteam(name);
+    }
+
+    it("meldet Besitz bekannter Spiele und häufig besessene weitere Spiele", async () => {
+      await setup();
+      const result = (await mod!.games({ viewer: viewer("dora"), knownTitles: ["Counter-Strike® 2", "Tetris"] })) as {
+        circleSize: number;
+        games: Array<{ title: string; ownerCount: number; owners: string[] | null; steamAppId: string | null }>;
+      };
+      expect(result.circleSize).toBe(3);
+      // Tetris besitzt niemand: fehlt. Valheim (2) und Satisfactory (2) kommen dazu, CS2 nicht doppelt.
+      expect(result.games).toEqual([
+        { title: "Counter-Strike® 2", steamAppId: "730", ownerCount: 2, owners: ["Anna", "Ben"] },
+        expect.objectContaining({ title: "Satisfactory", ownerCount: 2, owners: ["Anna", "Ben"] }),
+        expect.objectContaining({ title: "Valheim", ownerCount: 2, owners: ["Anna", "Carla"] })
+      ]);
+    });
+
+    it("zählt im Event nur Teilnehmer, achtet auf Schwelle und Namen-Einstellung", async () => {
+      await setup({ gamesMinOwners: 2, showOwnerNames: false });
+      mod!.addEvent({ id: "lan", name: "LAN" });
+      mod!.join("anna", "lan");
+      mod!.join("carla", "lan");
+      const result = (await mod!.games({ mainEventId: "lan", viewer: viewer("dora"), knownTitles: [] })) as {
+        circleSize: number;
+        games: Array<{ title: string; ownerCount: number; owners: string[] | null }>;
+      };
+      expect(result.circleSize).toBe(2);
+      expect(result.games).toEqual([expect.objectContaining({ title: "Valheim", ownerCount: 2, owners: null })]);
+      expect(JSON.stringify(result)).not.toContain("Anna");
+    });
+
+    it("nimmt weitere Spiele nur aus Steam-Daten, nicht aus Agent-Meldungen", async () => {
+      await setup();
+      for (const name of ["anna", "ben"]) {
+        mod!.db
+          .prepare(
+            "INSERT INTO presence_library_games (user_id, source, launcher, app_id, title, title_norm) VALUES (?, 'installed', 'other', '', 'Fake Spam', 'fakespam')"
+          )
+          .run(mod!.userId(name));
+      }
+      const result = (await mod!.games({ viewer: viewer("dora"), knownTitles: [] })) as { games: Array<{ title: string }> };
+      expect(result.games.map((game) => game.title)).not.toContain("Fake Spam");
+      // Steht das Spiel im Katalog, zählt der Agent als Besitz.
+      const known = (await mod!.games({ viewer: viewer("dora"), knownTitles: ["Fake Spam"] })) as {
+        games: Array<{ title: string; ownerCount: number }>;
+      };
+      expect(known.games).toContainEqual(expect.objectContaining({ title: "Fake Spam", ownerCount: 2 }));
+    });
+
+    it("0 schaltet weitere Spiele ab, private Events bleiben unsichtbar", async () => {
+      await setup({ gamesMinOwners: 0 });
+      expect(((await mod!.games({ viewer: viewer("dora"), knownTitles: [] })) as { games: unknown[] }).games).toEqual([]);
+      mod!.addEvent({ id: "geheim", name: "Privat", visibility: "private" });
+      mod!.join("anna", "geheim");
+      expect(await mod!.games({ mainEventId: "geheim", viewer: viewer("dora"), knownTitles: ["Valheim"] })).toBeNull();
+    });
+  });
 });

@@ -6,6 +6,8 @@ import { pathToFileURL } from "node:url";
 import { z } from "zod";
 import type {
   ModuleContext,
+  ModuleGamesProvider,
+  ModuleGamesScope,
   ModuleKioskProvider,
   ModuleKioskScope,
   ModuleNotification,
@@ -129,6 +131,8 @@ export type TestModule = {
    * angemeldet hat. Wirft wie der Kern, wenn das Ergebnis kein JSON oder größer als 256 KB ist.
    */
   kiosk: (scope?: Partial<ModuleKioskScope>) => Promise<unknown>;
+  /** Fragt den Beitrag zur Seite „Spiele“ ab wie der Kern (`ctx.games.provide`); `undefined` ohne Anmeldung. */
+  games: (scope?: Partial<ModuleGamesScope>) => Promise<unknown>;
   stop: () => Promise<void>;
   userId: (username: string) => string;
 };
@@ -213,6 +217,7 @@ export async function createTestModule(options: TestModuleOptions): Promise<Test
   const router = express.Router();
   const rawBodies = new WeakMap<object, Buffer>();
   let kioskProvider: ModuleKioskProvider | undefined;
+  let gamesProvider: ModuleGamesProvider | undefined;
 
   function findUser(username: string) {
     return db.prepare("SELECT * FROM users WHERE username = ?").get(username) as
@@ -367,6 +372,14 @@ export async function createTestModule(options: TestModuleOptions): Promise<Test
         });
       }
     },
+    games: {
+      provide: (provider) => {
+        gamesProvider = provider;
+        cleanups.push(() => {
+          if (gamesProvider === provider) gamesProvider = undefined;
+        });
+      }
+    },
     http: { fetch: (...args) => fetch(...args) },
     schedule: (intervalMs, task) => {
       const timer = setInterval(() => void task(), Math.max(1000, intervalMs));
@@ -466,6 +479,15 @@ export async function createTestModule(options: TestModuleOptions): Promise<Test
       if (data === null || data === undefined) return null;
       const json = JSON.stringify(data);
       if (Buffer.byteLength(json, "utf8") > 256 * 1024) throw new Error("Kiosk-Tafel größer als 256 KB");
+      return JSON.parse(json) as unknown;
+    },
+    games: async (scope = {}) => {
+      if (!gamesProvider) return undefined;
+      const viewer = scope.viewer ?? { id: "", role: "user" };
+      const data = await gamesProvider({ mainEventId: null, knownTitles: [], locale: "de", ...scope, viewer });
+      if (data === null || data === undefined) return null;
+      const json = JSON.stringify(data);
+      if (Buffer.byteLength(json, "utf8") > 256 * 1024) throw new Error("Spiele-Beitrag größer als 256 KB");
       return JSON.parse(json) as unknown;
     },
     setSettings: (next) => {
