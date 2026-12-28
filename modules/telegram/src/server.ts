@@ -189,7 +189,7 @@ export function setup(ctx: ModuleContext) {
     const expiresAt = new Date(Date.now() + CODE_MINUTES * 60 * 1000).toISOString();
     ctx.db.prepare("DELETE FROM telegram_link_codes WHERE user_id = ?").run(user.id);
     ctx.db.prepare("INSERT INTO telegram_link_codes (code, user_id, expires_at) VALUES (?, ?, ?)").run(code, user.id, expiresAt);
-    response.json({ url: `https://t.me/${bot}?start=${code}`, expiresAt });
+    response.json({ url: `https://t.me/${bot}?start=${code}`, bot, code, expiresAt });
   });
 
   ctx.router.delete("/link", (request, response) => {

@@ -62,6 +62,8 @@ async function linkAnna(mod: TestModule, bot: ReturnType<typeof setup>, fake: Re
   const { body } = await request(mod.app).post("/api/m/telegram/link").set("x-test-user", "anna").send({}).expect(200);
   expect(body.url).toMatch(/^https:\/\/t\.me\/LanBot\?start=[A-Za-z0-9_-]{24}$/);
   const code = new URL(body.url).searchParams.get("start")!;
+  // Für den Weg „von Hand“ (ohne Telegram-App am PC) zeigt der Client Bot und Code direkt an.
+  expect(body).toEqual(expect.objectContaining({ bot: "LanBot", code }));
   fake.updates.push(startMessage(10 + chatId, chatId, `/start ${code}`));
   await bot.pollOnce();
   return code;
