@@ -16,6 +16,10 @@ Webhook-Adresse.
 4. Selbst im Profil im Bereich **Telegram** auf „Telegram verknüpfen“ klicken, in Telegram „Starten“ tippen und
    unter Admin › Module › Telegram die Testnachricht schicken.
 
+Nach dem Klick zeigt Matchdesk drei Wege: „In Telegram öffnen“ (braucht die Telegram-App auf dem Gerät,
+sonst passiert bei „Start Bot“ auf t.me nichts), einen QR-Code zum Scannen mit dem Handy und den Befehl
+`/start …` zum Kopieren, den man dem Bot auch in Telegram Web schicken kann.
+
 Benutzer verknüpfen ihr Konto genauso und schalten Telegram dann im Profil unter Benachrichtigungen ein.
 Der Link gilt 15 Minuten und nur einmal. `/stop` im Bot-Chat oder „Verknüpfung lösen“ in Matchdesk trennt
 wieder. Blockiert jemand den Bot, merkt Matchdesk das beim nächsten Versand und schickt nichts mehr, bis

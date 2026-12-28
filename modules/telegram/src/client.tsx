@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import qrcode from "qrcode-generator";
 import type { ModuleAdminProps, ModuleClientHost, ModuleProfileProps } from "@matchdesk/module-sdk";
 
 type Me = {
@@ -9,6 +10,8 @@ type Me = {
   telegramUsername: string | null;
   linkedAt: string | null;
 };
+
+type LinkInfo = { url: string; bot: string; code: string; expiresAt: string };
 
 type AdminStatus = {
   configured: boolean;
@@ -23,9 +26,76 @@ type AdminStatus = {
 export default function createModule(host: ModuleClientHost) {
   const { t, api } = host;
 
+  /** QR-Code als SVG, damit man den Link mit dem Handy öffnen kann, wenn am PC kein Telegram installiert ist. */
+  function QrCode({ text, size = 200 }: { text: string; size?: number }) {
+    const svg = useMemo(() => {
+      const qr = qrcode(0, "M");
+      qr.addData(text);
+      qr.make();
+      const count = qr.getModuleCount();
+      const quiet = 4;
+      const total = count + quiet * 2;
+      let path = "";
+      for (let row = 0; row < count; row += 1) {
+        for (let col = 0; col < count; col += 1) {
+          if (qr.isDark(row, col)) path += `M${col + quiet} ${row + quiet}h1v1h-1z`;
+        }
+      }
+      return { total, path };
+    }, [text]);
+    return (
+      <svg
+        role="img"
+        aria-label={t("page.qrAlt")}
+        viewBox={`0 0 ${svg.total} ${svg.total}`}
+        width={size}
+        height={size}
+        shapeRendering="crispEdges"
+        style={{ background: "#fff", display: "block", maxWidth: "100%", height: "auto" }}
+      >
+        <path d={svg.path} fill="#000" />
+      </svg>
+    );
+  }
+
+  function LinkWays({ info }: { info: LinkInfo }) {
+    const [copied, setCopied] = useState(false);
+    const command = `/start ${info.code}`;
+    async function copy() {
+      try {
+        await navigator.clipboard.writeText(command);
+        setCopied(true);
+      } catch {
+        setCopied(false);
+      }
+    }
+    return (
+      <div className="telegram-link-ways">
+        <p className="muted">{t("page.waiting")}</p>
+        <h4>{t("page.wayApp")}</h4>
+        <p>
+          <a className="button-link" href={info.url} target="_blank" rel="noreferrer noopener">
+            {t("page.openApp")}
+          </a>
+        </p>
+        <p className="muted">{t("page.wayAppHint")}</p>
+        <h4>{t("page.wayPhone")}</h4>
+        <QrCode text={info.url} />
+        <h4>{t("page.wayManual")}</h4>
+        <p className="muted">{t("page.wayManualHint", { bot: `@${info.bot}` })}</p>
+        <p>
+          <code>{command}</code>{" "}
+          <button type="button" className="secondary" onClick={copy}>
+            {copied ? t("page.copied") : t("page.copy")}
+          </button>
+        </p>
+      </div>
+    );
+  }
+
   function Profile(_props: ModuleProfileProps) {
     const [me, setMe] = useState<Me | null>(null);
-    const [linkUrl, setLinkUrl] = useState<string | null>(null);
+    const [linkInfo, setLinkInfo] = useState<LinkInfo | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
 
@@ -33,7 +103,7 @@ export default function createModule(host: ModuleClientHost) {
       api<Me>("/me")
         .then((next) => {
           setMe(next);
-          if (next.linked) setLinkUrl(null);
+          if (next.linked && !next.blocked) setLinkInfo(null);
         })
         .catch((caught: Error) => setError(caught.message));
     }, []);
@@ -47,9 +117,9 @@ export default function createModule(host: ModuleClientHost) {
       setBusy(true);
       setError(null);
       try {
-        const result = await api<{ url: string }>("/link", { method: "POST", body: "{}" });
-        setLinkUrl(result.url);
-        window.open(result.url, "_blank", "noopener");
+        // Nicht automatisch öffnen: Ohne installierte Telegram-App passiert auf t.me bei „Start Bot“ nichts.
+        // Stattdessen drei Wege anbieten (App, QR-Code fürs Handy, Befehl zum Abtippen).
+        setLinkInfo(await api<LinkInfo>("/link", { method: "POST", body: "{}" }));
       } catch (caught) {
         setError((caught as Error).message);
       } finally {
@@ -89,14 +159,7 @@ export default function createModule(host: ModuleClientHost) {
             <button type="button" disabled={busy || !me.botUsername} onClick={link}>
               {t("page.link")}
             </button>
-            {linkUrl ? (
-              <p className="muted">
-                {t("page.waiting")}{" "}
-                <a href={linkUrl} target="_blank" rel="noreferrer">
-                  {t("page.openAgain")}
-                </a>
-              </p>
-            ) : null}
+            {linkInfo ? <LinkWays info={linkInfo} /> : null}
           </>
         ) : null}
       </section>
