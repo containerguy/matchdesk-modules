@@ -369,6 +369,24 @@ describe("Wer hat das Spiel?", () => {
       expect(JSON.stringify(result)).not.toContain("Anna");
     });
 
+    it("nimmt weitere Spiele nur aus Steam-Daten, nicht aus Agent-Meldungen", async () => {
+      await setup();
+      for (const name of ["anna", "ben"]) {
+        mod!.db
+          .prepare(
+            "INSERT INTO presence_library_games (user_id, source, launcher, app_id, title, title_norm) VALUES (?, 'installed', 'other', '', 'Fake Spam', 'fakespam')"
+          )
+          .run(mod!.userId(name));
+      }
+      const result = (await mod!.games({ viewer: viewer("dora"), knownTitles: [] })) as { games: Array<{ title: string }> };
+      expect(result.games.map((game) => game.title)).not.toContain("Fake Spam");
+      // Steht das Spiel im Katalog, zählt der Agent als Besitz.
+      const known = (await mod!.games({ viewer: viewer("dora"), knownTitles: ["Fake Spam"] })) as {
+        games: Array<{ title: string; ownerCount: number }>;
+      };
+      expect(known.games).toContainEqual(expect.objectContaining({ title: "Fake Spam", ownerCount: 2 }));
+    });
+
     it("0 schaltet weitere Spiele ab, private Events bleiben unsichtbar", async () => {
       await setup({ gamesMinOwners: 0 });
       expect(((await mod!.games({ viewer: viewer("dora"), knownTitles: [] })) as { games: unknown[] }).games).toEqual([]);

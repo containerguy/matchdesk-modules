@@ -439,8 +439,9 @@ export function queryOwnership(db: Database.Database, queries: OwnershipQuery[],
 }
 
 /**
- * Spiele, die im Kreis mindestens `minOwners` Personen mit Bibliothek besitzen oder installiert haben
- * (für die Seite „Spiele“), meistbesessene zuerst. `userIds` null = alle mit Bibliothek.
+ * Spiele, die im Kreis mindestens `minOwners` Personen laut Steam Web API besitzen (für die Seite
+ * „Spiele“), meistbesessene zuerst. `userIds` null = alle mit Bibliothek. Nur Steam-Daten zählen:
+ * Agent-Meldungen könnte jeder fälschen und so beliebige Titel auf die Seite bringen.
  * Ergebnis: ein Anzeigetitel je normalisiertem Titel.
  */
 export function popularTitles(
@@ -456,7 +457,7 @@ export function popularTitles(
     .prepare(
       `SELECT title_norm AS norm, MAX(title) AS title, COUNT(DISTINCT user_id) AS owners
        FROM presence_library_games
-       WHERE title_norm != '' AND user_id IN (${ids.map(() => "?").join(", ")})
+       WHERE source = 'steam' AND title_norm != '' AND user_id IN (${ids.map(() => "?").join(", ")})
        GROUP BY title_norm
        HAVING COUNT(DISTINCT user_id) >= ?
        ORDER BY owners DESC, title_norm ASC

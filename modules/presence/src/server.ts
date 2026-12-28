@@ -507,6 +507,9 @@ export function register(ctx: ModuleContext, options: PresenceOptions = {}) {
 
   /** Spiele, die außerhalb von Katalog und Runden auf der Seite „Spiele“ erscheinen dürfen. */
   const POPULAR_LIMIT = 40;
+  /** Grenzen des Kerns je Beitrag: höchstens 300 Spiele, 50 Namen je Spiel. */
+  const GAMES_LIMIT = 300;
+  const OWNER_NAMES_LIMIT = 50;
 
   ctx.games?.provide(({ mainEventId, viewer, knownTitles }) => {
     // Kreis wie bei „Wer hat das Spiel?“: „dabei“ im Event, sonst alle. Der Kern gibt nur Events,
@@ -518,7 +521,7 @@ export function register(ctx: ModuleContext, options: PresenceOptions = {}) {
     const popular = popularTitles(db, { userIds: circle.userIds, minOwners, limit: POPULAR_LIMIT + known.size }).filter(
       (entry) => !known.has(normalizeLibraryTitle(entry.title))
     );
-    const titles = [...knownTitles, ...popular.slice(0, POPULAR_LIMIT).map((entry) => entry.title)];
+    const titles = [...knownTitles.slice(0, GAMES_LIMIT), ...popular.slice(0, POPULAR_LIMIT).map((entry) => entry.title)];
     const showNames = settings().showOwnerNames !== false;
     const results = queryOwnership(
       db,
@@ -529,11 +532,13 @@ export function register(ctx: ModuleContext, options: PresenceOptions = {}) {
       circleSize: libraryCircleSize(db, circle.userIds),
       games: results
         .filter((result) => result.owners.length > 0)
+        .sort((a, b) => b.owners.length - a.owners.length)
+        .slice(0, GAMES_LIMIT)
         .map((result) => ({
           title: result.title,
           steamAppId: result.steamAppId,
           ownerCount: result.owners.length,
-          owners: showNames ? result.owners.map((owner) => owner.name) : null
+          owners: showNames ? result.owners.slice(0, OWNER_NAMES_LIMIT).map((owner) => owner.name) : null
         }))
     };
   });
