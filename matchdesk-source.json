@@ -184,6 +184,13 @@
       },
       "versions": [
         {
+          "version": "1.3.1",
+          "matchdeskApi": 1,
+          "url": "https://github.com/containerguy/matchdesk-modules/releases/download/presence-v1.3.1/presence-1.3.1.tgz",
+          "sha256": "b5dae7a0758f53ab309c4da124b9c6786cc77aeb61581d0a09dd0992ab6e42c8",
+          "publishedAt": "2026-12-28T20:26:26.710Z"
+        },
+        {
           "version": "1.3.0",
           "matchdeskApi": 1,
           "url": "https://github.com/containerguy/matchdesk-modules/releases/download/presence-v1.3.0/presence-1.3.0.tgz",
