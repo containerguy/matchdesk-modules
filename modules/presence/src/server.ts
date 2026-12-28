@@ -21,6 +21,9 @@ import {
   getMyLibrary,
   installedReportSchema,
   isOptedOut,
+  libraryCircleSize,
+  normalizeLibraryTitle,
+  popularTitles,
   queryOwnership,
   setOptOut,
   storeInstalled,
@@ -464,7 +467,7 @@ export function register(ctx: ModuleContext, options: PresenceOptions = {}) {
 
   /** Kreis einer Abfrage: „dabei“ in der Runde, sonst im Event, sonst alle. Unsichtbares: null. */
   function circleFor(
-    user: NonNullable<ReturnType<typeof ctx.currentUser>>,
+    user: { id: string; role: string },
     item: { mainEventId?: string | null; gameEventId?: string | null }
   ): { scope: "round" | "event" | "all"; userIds: string[] | null } | null {
     let mainEventId = item.mainEventId ?? null;
@@ -499,6 +502,41 @@ export function register(ctx: ModuleContext, options: PresenceOptions = {}) {
     }
     return { scope: "all", userIds: null };
   }
+
+  // ---------- Seite „Spiele“: Besitz je Spiel und häufig besessene Spiele ----------
+
+  /** Spiele, die außerhalb von Katalog und Runden auf der Seite „Spiele“ erscheinen dürfen. */
+  const POPULAR_LIMIT = 40;
+
+  ctx.games?.provide(({ mainEventId, viewer, knownTitles }) => {
+    // Kreis wie bei „Wer hat das Spiel?“: „dabei“ im Event, sonst alle. Der Kern gibt nur Events,
+    // die der Betrachter sehen darf; trotzdem selbst prüfen.
+    const circle = circleFor(viewer, { mainEventId });
+    if (!circle) return null;
+    const known = new Set(knownTitles.map((title) => normalizeLibraryTitle(title)));
+    const minOwners = settings().gamesMinOwners ?? 2;
+    const popular = popularTitles(db, { userIds: circle.userIds, minOwners, limit: POPULAR_LIMIT + known.size }).filter(
+      (entry) => !known.has(normalizeLibraryTitle(entry.title))
+    );
+    const titles = [...knownTitles, ...popular.slice(0, POPULAR_LIMIT).map((entry) => entry.title)];
+    const showNames = settings().showOwnerNames !== false;
+    const results = queryOwnership(
+      db,
+      titles.map((title) => ({ title, userIds: circle.userIds })),
+      settings().steamAliases
+    );
+    return {
+      circleSize: libraryCircleSize(db, circle.userIds),
+      games: results
+        .filter((result) => result.owners.length > 0)
+        .map((result) => ({
+          title: result.title,
+          steamAppId: result.steamAppId,
+          ownerCount: result.owners.length,
+          owners: showNames ? result.owners.map((owner) => owner.name) : null
+        }))
+    };
+  });
 
   router.post("/ownership", (request, response) => {
     const user = guard(request, response);
