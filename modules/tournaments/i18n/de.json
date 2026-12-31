@@ -169,5 +169,8 @@
   "error.zu_wenige_gruppen": "Mindestens zwei Gruppen.",
   "error.zu_wenige_teilnehmer": "Zu wenige Teilnehmer.",
   "error.eingabe_ungueltig": "Eingabe ungültig.",
-  "detail.teams": "Teams ({count})"
+  "detail.teams": "Teams ({count})",
+  "tabs.aria": "Ansicht",
+  "tabs.list": "Turniere",
+  "tabs.review": "Ergebnisse"
 }

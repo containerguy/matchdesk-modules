@@ -48,6 +48,20 @@ async function pairAgent(username: string) {
 }
 
 describe("Modul „Spielt gerade“", () => {
+  it("zeigt Spiele und Spielkonten der anderen nur mit presence.view, eigene Daten immer", async () => {
+    await start();
+    const { ctx } = mod!;
+    await as("gast").get("").expect(200);
+    await as("gast").get("/accounts").expect(200);
+    const can = ctx.can;
+    ctx.can = (user, key, options) => (key === "presence.view" && user?.role !== "admin" ? false : can(user, key, options));
+    await as("gast").get("").expect(403, { error: "recht_fehlt" });
+    await as("gast").get("/accounts").expect(403, { error: "recht_fehlt" });
+    await as("gast").get("/accounts/me").expect(200);
+    await as("gast").post("/game", { playing: [] }).expect((response) => expect(response.status).toBeLessThan(300));
+    await as("rene").get("").expect(200);
+  });
+
   it("braucht eine Anmeldung und zeigt gemeldete Spiele ohne Rechnernamen", async () => {
     await start();
     await request(mod!.app).get(base).expect(401);

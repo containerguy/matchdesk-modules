@@ -30,6 +30,15 @@
       }
     }
   ],
+  "channels": [
+    {
+      "id": "telegram",
+      "label": {
+        "de": "Telegram",
+        "en": "Telegram"
+      }
+    }
+  ],
   "profile": {
     "label": {
       "de": "Telegram",

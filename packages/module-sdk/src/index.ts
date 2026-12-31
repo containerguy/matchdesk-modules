@@ -51,7 +51,8 @@ export type ModuleNotification = {
 export type ModuleNotificationChannel = {
   /** Beginnt mit der Modul-ID, z. B. `sms` im Modul `sms`. Erlaubt: [a-z][a-z0-9]{1,31}, nicht mail/push. */
   id: string;
-  label: { de: string; en: string };
+  /** Nur für Kerne bis einschließlich 0.25.0. Neuere nehmen den Namen aus `channels` im Manifest. */
+  label?: { de: string; en: string };
   /** Kann der Kanal diesen Benutzer erreichen (Telefonnummer, verknüpftes Konto)? */
   isAvailable: (user: ModuleUser) => boolean;
   /** Steht im Profil, solange der Kanal den Benutzer nicht erreichen kann. */
@@ -178,7 +179,7 @@ export type ModuleContext = {
     toEventParticipants: (mainEventId: string, payload: PushPayload) => Promise<void>;
   };
   /**
-   * Eigener Benachrichtigungskanal. Der Kern meldet ihn beim Ausschalten, Aktualisieren und
+   * Verhalten eines Benachrichtigungskanals, den das Manifest unter `channels` anmeldet. Der Kern meldet ihn beim Ausschalten, Aktualisieren und
    * Herunterfahren selbst wieder ab.
    */
   notifications: { registerChannel: (channel: ModuleNotificationChannel) => void };

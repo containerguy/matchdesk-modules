@@ -169,5 +169,8 @@
   "error.zu_wenige_gruppen": "At least two groups.",
   "error.zu_wenige_teilnehmer": "Not enough entries.",
   "error.eingabe_ungueltig": "Invalid input.",
-  "detail.teams": "Teams ({count})"
+  "detail.teams": "Teams ({count})",
+  "tabs.aria": "View",
+  "tabs.list": "Tournaments",
+  "tabs.review": "Results"
 }

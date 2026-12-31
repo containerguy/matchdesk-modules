@@ -173,6 +173,7 @@ export async function createTestModule(options: TestModuleOptions): Promise<Test
     tables?: string[];
     secrets?: string[];
     settings?: unknown;
+    channels?: Array<{ id: string }>;
   };
   const id = moduleJson.id;
   const permissions = moduleJson.permissions ?? [];
@@ -358,6 +359,9 @@ export async function createTestModule(options: TestModuleOptions): Promise<Test
           throw new Error(`Ungültige Kanal-ID: ${channel.id}`);
         }
         if (!channel.id.startsWith(id)) throw new Error(`Kanal-ID ${channel.id} muss mit der Modul-ID ${id} beginnen.`);
+        if (!(moduleJson.channels ?? []).some((entry) => entry.id === channel.id)) {
+          throw new Error(`Kanal ${channel.id} ist nicht im Manifest angemeldet (channels).`);
+        }
         channels.set(channel.id, channel);
         cleanups.push(() => channels.delete(channel.id));
       }

@@ -63,18 +63,9 @@
       "icon": "M7 4h10v3a5 5 0 0 1-4 4.9V15h3v2H8v-2h3v-3.1A5 5 0 0 1 7 7V4zm-3 1h2v2a2 2 0 0 1-2-2zm14 0h2a2 2 0 0 1-2 2V5zM6 19h12v2H6z",
       "order": 42,
       "permission": "tournaments.view"
-    },
-    {
-      "path": "rueckblick",
-      "label": {
-        "de": "Ergebnisse & Rückblick",
-        "en": "Results & recap"
-      },
-      "icon": "M4 19h16v2H4zM6 10h3v7H6zm5-4h3v11h-3zm5 7h3v4h-3z",
-      "order": 43,
-      "permission": "tournaments.view"
     }
   ],
+  "adminPage": true,
   "eventNotice": true,
   "kiosk": true,
   "tables": [

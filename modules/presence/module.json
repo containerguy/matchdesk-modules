@@ -11,6 +11,22 @@
   "author": "Matchdesk",
   "homepage": "https://github.com/containerguy/matchdesk-modules/tree/main/modules/presence",
   "license": "GPL-3.0-only",
+  "permissions": [
+    {
+      "key": "presence.view",
+      "label": {
+        "de": "„Spielt gerade“ sehen",
+        "en": "See who is playing"
+      },
+      "description": {
+        "de": "Seite mit laufenden Spielen und den Spielkonten der anderen. Eigene Spielkonten im Profil gehen auch ohne.",
+        "en": "Page with running games and other people's game accounts. Your own accounts in the profile work without it."
+      },
+      "defaultRoles": [
+        "user"
+      ]
+    }
+  ],
   "menu": [
     {
       "path": "",
@@ -19,7 +35,8 @@
         "en": "Now playing"
       },
       "order": 25,
-      "icon": "M21.58 16.09 20.49 8.43A4 4 0 0 0 16.53 5H7.47a4 4 0 0 0-3.96 3.43l-1.09 7.66A2.55 2.55 0 0 0 4.94 19a2.54 2.54 0 0 0 1.8-.75L9 16h6l2.25 2.25a2.54 2.54 0 0 0 1.8.75 2.55 2.55 0 0 0 2.53-2.91ZM11 11H9v2H8v-2H6v-1h2V8h1v2h2Zm4-1a1 1 0 1 1 1-1 1 1 0 0 1-1 1Zm2 3a1 1 0 1 1 1-1 1 1 0 0 1-1 1Z"
+      "icon": "M21.58 16.09 20.49 8.43A4 4 0 0 0 16.53 5H7.47a4 4 0 0 0-3.96 3.43l-1.09 7.66A2.55 2.55 0 0 0 4.94 19a2.54 2.54 0 0 0 1.8-.75L9 16h6l2.25 2.25a2.54 2.54 0 0 0 1.8.75 2.55 2.55 0 0 0 2.53-2.91ZM11 11H9v2H8v-2H6v-1h2V8h1v2h2Zm4-1a1 1 0 1 1 1-1 1 1 0 0 1-1 1Zm2 3a1 1 0 1 1 1-1 1 1 0 0 1-1 1Z",
+      "permission": "presence.view"
     }
   ],
   "profile": {
@@ -29,6 +46,7 @@
     },
     "order": 10
   },
+  "adminPage": true,
   "startNotice": true,
   "gameNotice": true,
   "tables": [
