@@ -23,6 +23,7 @@
       "label": { "de": "SMS-Versand prüfen und testen", "en": "Check and test text messages" }
     }
   ],
+  "channels": [{ "id": "sms", "label": { "de": "SMS", "en": "Text message" } }],
   "adminPage": true,
   "tables": ["sms_log"],
   "secrets": ["SMS_PASSWORD"],

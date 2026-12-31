@@ -2,6 +2,7 @@ type AppLocale = "de" | "en";
 
 export const errorMessages: Record<string, string> = {
   admin_erforderlich: "Adminrechte erforderlich.",
+  recht_fehlt: "Dafür fehlt dir das Recht.",
   manager_erforderlich:
     "Zum Anlegen von Runden fehlt dir das Recht (global oder für dieses Event).",
   backup_fehlgeschlagen: "Backup konnte nicht erstellt werden. Prüfe S3-Konfiguration und Logs.",
@@ -118,6 +119,7 @@ export const errorMessages: Record<string, string> = {
 
 export const errorMessagesEn: Record<string, string> = {
   admin_erforderlich: "Admin rights required.",
+  recht_fehlt: "You lack the permission.",
   manager_erforderlich: "You lack the permission to create rounds (globally or for this event).",
   backup_fehlgeschlagen: "Backup could not be created. Check S3 configuration and logs.",
   csrf_token_ungueltig: "Security check failed. Reload the page and try again.",

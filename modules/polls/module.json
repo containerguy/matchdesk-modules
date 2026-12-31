@@ -36,5 +36,6 @@
       "permission": "polls.view"
     }
   ],
+  "adminPage": true,
   "tables": ["polls_polls", "polls_options", "polls_votes"]
 }

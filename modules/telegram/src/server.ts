@@ -148,6 +148,7 @@ export function setup(ctx: ModuleContext) {
 
   ctx.notifications.registerChannel({
     id: "telegram",
+    // Nur für Kerne bis 0.25.0; neuere nehmen den Namen aus module.json (channels).
     label: { de: "Telegram", en: "Telegram" },
     isAvailable: (user) => {
       if (!token() || !ctx.can(user, "telegram.receive")) return false;

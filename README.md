@@ -48,6 +48,10 @@ Regeln, die Build und Kern prüfen:
 - Einstellungen stehen entweder in `src/settings.ts` (zod, wird zum JSON-Schema) oder als JSON-Schema in
   `module.json`, nicht beides. Matchdesk baut daraus das Formular unter Admin › Module.
 - Geheimnisse (`secrets` im Manifest) liest das Modul mit `ctx.env(name)`; nicht angemeldete Namen werfen einen Fehler.
+- Ein Modul hat höchstens einen Menüpunkt, und der braucht `permission` (aus `permissions`) und `icon`.
+  Weitere Ansichten liegen als Unterpfade auf der Modulseite.
+- Ein Modul mit `channels` hat keinen Menüpunkt; Persönliches gehört in den Profilbereich (`profile`).
+- Wer `secrets` oder Einstellungen hat, setzt `adminPage: true`, auch ohne eigenes `Admin`-Bauteil.
 
 ### Rechte
 
@@ -75,13 +79,21 @@ CSRF für schreibende Anfragen prüft der Kern vor dem Modul.
 
 ### Benachrichtigungskanäle
 
-Module wie SMS oder Telegram melden einen eigenen Kanal an. Benutzer schalten ihn im Profil ein (Opt-in),
+Module wie SMS oder Telegram bringen einen eigenen Kanal mit. Benutzer schalten ihn im Profil ein (Opt-in),
 der Kern ruft `send` für Rundnachrichten und Erinnerungen auf und meldet den Kanal beim Ausschalten ab.
+
+Name und Kennung stehen im Manifest, damit der Kern sie schon beim Installieren kennt:
+
+```json
+"channels": [{ "id": "sms", "label": { "de": "SMS", "en": "Text message" } }]
+```
+
+Das Verhalten liefert der Server-Teil nach. Ein Kanal, der nicht im Manifest steht, lässt das Modul nicht starten.
 
 ```ts
 ctx.notifications.registerChannel({
-  id: "sms",                                   // beginnt mit der Modul-ID
-  label: { de: "SMS", en: "Text message" },
+  id: "sms",                                   // wie im Manifest, beginnt mit der Modul-ID
+  label: { de: "SMS", en: "Text message" },    // nur für Kerne bis 0.25.0
   isAvailable: (user) => Boolean(user.phoneNumber),
   unavailableHint: { de: "Telefonnummer im Profil fehlt", en: "Phone number missing" },
   send: async (user, message) => {

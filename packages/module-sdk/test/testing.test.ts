@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
@@ -5,11 +7,18 @@ import { createTestModule } from "../src/testing";
 
 const halloDir = path.resolve(import.meta.dirname, "../../../modules/hallo");
 
+/** Kleines Modul mit angemeldetem Kanal (das Hallo-Modul hat einen Menüpunkt und deshalb keinen). */
+function channelModuleDir() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "md-sdk-kanal-"));
+  fs.writeFileSync(path.join(dir, "module.json"), JSON.stringify({ id: "hallo", channels: [{ id: "hallosms", label: "SMS" }] }));
+  return dir;
+}
+
 describe("createTestModule: Benachrichtigungskanäle", () => {
   it("meldet Kanäle an, stellt zu und meldet sie beim Stoppen ab", async () => {
     const sent: Array<{ to: string; text: string }> = [];
     const module = await createTestModule({
-      moduleDir: halloDir,
+      moduleDir: channelModuleDir(),
       users: [
         { username: "anna", phoneNumber: "+491701111111" },
         { username: "ohne" }
@@ -17,7 +26,6 @@ describe("createTestModule: Benachrichtigungskanäle", () => {
       register: (ctx) => {
         ctx.notifications.registerChannel({
           id: "hallosms",
-          label: { de: "SMS", en: "Text message" },
           isAvailable: (user) => Boolean(user.phoneNumber),
           send: async (user, message) => {
             if (message.subject === "kaputt") throw new Error("Gateway nicht erreichbar");
@@ -44,6 +52,15 @@ describe("createTestModule: Benachrichtigungskanäle", () => {
           ctx.notifications.registerChannel({ id: "sms", label: { de: "SMS", en: "SMS" }, isAvailable: () => true, send: async () => undefined })
       })
     ).rejects.toThrow(/muss mit der Modul-ID hallo beginnen/);
+  });
+
+  it("lehnt Kanäle ab, die nicht im Manifest stehen", async () => {
+    await expect(
+      createTestModule({
+        moduleDir: halloDir,
+        register: (ctx) => ctx.notifications.registerChannel({ id: "hallosms", isAvailable: () => true, send: async () => undefined })
+      })
+    ).rejects.toThrow(/Kanal hallosms ist nicht im Manifest angemeldet/);
   });
 });
 

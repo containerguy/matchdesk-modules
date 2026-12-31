@@ -86,6 +86,7 @@ export function register(ctx: ModuleContext) {
 
   ctx.notifications.registerChannel({
     id: "sms",
+    // Nur für Kerne bis 0.25.0; neuere nehmen den Namen aus module.json (channels).
     label: { de: "SMS", en: "Text message" },
     isAvailable: (user) => configured() && ctx.can(user, "sms.receive") && Boolean(phoneOf(user)),
     unavailableHint: {

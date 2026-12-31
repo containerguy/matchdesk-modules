@@ -258,6 +258,17 @@ export function register(ctx: ModuleContext, options: PresenceOptions = {}) {
     return user;
   }
 
+  /** Seite „Spielt gerade“: was andere spielen und welche Spielkonten sie haben. */
+  function guardView(request: Request, response: Response) {
+    const user = guard(request, response);
+    if (!user) return undefined;
+    if (!ctx.can(user, "presence.view")) {
+      response.status(403).json({ error: "recht_fehlt" });
+      return undefined;
+    }
+    return user;
+  }
+
   /** Schreibender Zugriff für den eigenen Benutzer: Sitzung + CSRF oder API-Token mit Vollzugriff. */
   function guardWrite(request: Request, response: Response) {
     const user = guard(request, response);
@@ -291,7 +302,7 @@ export function register(ctx: ModuleContext, options: PresenceOptions = {}) {
   }
 
   router.get("/", (request, response) => {
-    const user = guard(request, response);
+    const user = guardView(request, response);
     if (!user) return;
     const entries = store.list();
     const userIds = entries.map((entry) => entry.userId);
@@ -353,7 +364,7 @@ export function register(ctx: ModuleContext, options: PresenceOptions = {}) {
   });
 
   router.get("/accounts", (request, response) => {
-    if (!guard(request, response)) return;
+    if (!guardView(request, response)) return;
     response.json({ users: listAllGameAccounts(db) });
   });
 

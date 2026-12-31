@@ -1,6 +1,6 @@
 {
   "name": "@matchdesk-modules/tournaments",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "Turniere (K.-o., Jeder gegen jeden, Gruppen mit K.-o.), Sieger je Runde, Rückblick und Feedback pro Event, Turnierbaum im Kiosk.",

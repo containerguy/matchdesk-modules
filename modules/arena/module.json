@@ -33,6 +33,7 @@
       "permission": "arena.play"
     }
   ],
+  "adminPage": true,
   "startNotice": true,
   "secrets": ["BILLIARD_API_KEY", "BILLIARD_WEBHOOK_SECRET", "SHIFT_API_KEY", "SHIFT_WEBHOOK_SECRET", "GNOMES_API_KEY", "GNOMES_WEBHOOK_SECRET"],
   "tables": ["arena_matches"]

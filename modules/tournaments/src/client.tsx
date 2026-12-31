@@ -117,6 +117,8 @@ type KioskData = {
 
 const BASE = "#mitmachen/tournaments";
 const STYLE = `
+.tn-tabs { margin-bottom: 12px; }
+.tn-tabs a { text-decoration: none; }
 .tn-grid { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 8px; }
 .tn-col { display: flex; flex-direction: column; min-width: 190px; }
 .tn-col-body { flex: 1; display: flex; flex-direction: column; justify-content: space-around; gap: 10px; }
@@ -1217,11 +1219,31 @@ export default function createModule(host: ModuleClientHost) {
 
   // ---------- Slots ----------
 
+  /** Ein Modul hat nur einen Menüpunkt (Modulregel M2), deshalb wechselt man die Ansicht hier. */
+  function ViewTabs({ active }: { active: "list" | "review" }) {
+    const tab = (view: "list" | "review", href: string) => (
+      <a href={href} className={active === view ? "tab-strip__tab active" : "tab-strip__tab"} aria-current={active === view ? "page" : undefined}>
+        {t(`tabs.${view}`)}
+      </a>
+    );
+    return (
+      <nav className="tab-strip tn-tabs" aria-label={t("tabs.aria")}>
+        {tab("list", BASE)}
+        {tab("review", `${BASE}/rueckblick`)}
+      </nav>
+    );
+  }
+
   function Page(props: ModulePageProps) {
-    if (props.path === "rueckblick") return <ReviewPage eventId={props.subPath.split("/")[0] ?? ""} />;
     const [kind, id] = props.subPath.split("/");
     if (kind === "t" && id) return <TournamentDetail id={id} />;
-    return <TournamentList />;
+    const review = kind === "rueckblick";
+    return (
+      <>
+        <ViewTabs active={review ? "review" : "list"} />
+        {review ? <ReviewPage eventId={id ?? ""} /> : <TournamentList />}
+      </>
+    );
   }
 
   function EventNotice({ mainEventId }: ModuleEventNoticeProps) {
