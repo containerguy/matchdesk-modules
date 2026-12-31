@@ -1,0 +1,12 @@
+{
+  "profile.notAvailable": "Die Verknüpfung mit WhatsApp ist in dieser Version noch nicht verfügbar.",
+  "admin.configured": "Alle Angaben für WhatsApp sind eingetragen.",
+  "admin.notConfigured": "Noch nicht eingerichtet. Es fehlt:",
+  "admin.missing.phoneNumberId": "Phone-Number-ID (oben in den Einstellungen)",
+  "admin.missing.businessNumber": "WhatsApp-Nummer von Matchdesk (oben in den Einstellungen)",
+  "admin.missing.WHATSAPP_ACCESS_TOKEN": "Dauerhaftes Token des System Users: WHATSAPP_ACCESS_TOKEN (oben unter Zugangsdaten)",
+  "admin.missing.WHATSAPP_APP_SECRET": "App Secret der Meta-App: WHATSAPP_APP_SECRET (oben unter Zugangsdaten)",
+  "admin.missing.WHATSAPP_VERIFY_TOKEN": "Selbst gewähltes Verify-Token für den Webhook: WHATSAPP_VERIFY_TOKEN (oben unter Zugangsdaten)",
+  "admin.webhookUnsupported": "Diese Matchdesk-Version kann Nachrichten von WhatsApp nicht prüfen. Für Verknüpfung und Zustellstatus Matchdesk auf 0.22.0 oder neuer aktualisieren.",
+  "admin.scaffold": "Diese Version verschickt und empfängt noch keine Nachrichten."
+}

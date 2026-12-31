@@ -1,0 +1,31 @@
+{
+  "id": "whatsapp",
+  "name": { "de": "WhatsApp", "en": "WhatsApp" },
+  "description": {
+    "de": "Event-Infos per WhatsApp über die offizielle Business Cloud API von Meta. Nummer per Nachricht verknüpfen.",
+    "en": "Event updates on WhatsApp via Meta's official WhatsApp Business Cloud API."
+  },
+  "author": "Matchdesk",
+  "homepage": "https://github.com/containerguy/matchdesk-modules/tree/main/modules/whatsapp",
+  "license": "GPL-3.0-only",
+  "permissions": [
+    {
+      "key": "whatsapp.receive",
+      "label": { "de": "Event-Infos per WhatsApp bekommen", "en": "Receive event updates on WhatsApp" },
+      "defaultRoles": ["user"]
+    },
+    {
+      "key": "whatsapp.manage",
+      "label": { "de": "WhatsApp-Versand prüfen und testen", "en": "Check and test WhatsApp delivery" }
+    }
+  ],
+  "profile": {
+    "label": { "de": "WhatsApp", "en": "WhatsApp" },
+    "order": 60,
+    "permission": "whatsapp.receive"
+  },
+  "adminPage": true,
+  "tables": ["whatsapp_links", "whatsapp_link_codes", "whatsapp_log", "whatsapp_webhook_seen"],
+  "secrets": ["WHATSAPP_ACCESS_TOKEN", "WHATSAPP_APP_SECRET", "WHATSAPP_VERIFY_TOKEN"],
+  "network": ["graph.facebook.com"]
+}
