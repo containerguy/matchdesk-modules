@@ -1,0 +1,12 @@
+{
+  "profile.notAvailable": "Linking WhatsApp is not available in this version yet.",
+  "admin.configured": "All details for WhatsApp are filled in.",
+  "admin.notConfigured": "Not set up yet. Missing:",
+  "admin.missing.phoneNumberId": "Phone number ID (in the settings above)",
+  "admin.missing.businessNumber": "Matchdesk's WhatsApp number (in the settings above)",
+  "admin.missing.WHATSAPP_ACCESS_TOKEN": "Permanent token of the system user: WHATSAPP_ACCESS_TOKEN (under Credentials above)",
+  "admin.missing.WHATSAPP_APP_SECRET": "App secret of the Meta app: WHATSAPP_APP_SECRET (under Credentials above)",
+  "admin.missing.WHATSAPP_VERIFY_TOKEN": "Verify token of your choice for the webhook: WHATSAPP_VERIFY_TOKEN (under Credentials above)",
+  "admin.webhookUnsupported": "This Matchdesk version cannot verify messages from WhatsApp. Update Matchdesk to 0.22.0 or newer for linking and delivery status.",
+  "admin.scaffold": "This version does not send or receive messages yet."
+}

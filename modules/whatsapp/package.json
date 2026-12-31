@@ -1,0 +1,8 @@
+{
+  "name": "@matchdesk-modules/whatsapp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Event-Infos per WhatsApp über die offizielle WhatsApp Business Cloud API von Meta.",
+  "license": "GPL-3.0-only"
+}
